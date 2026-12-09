@@ -11,25 +11,25 @@ DenseNet connects each layer to every later layer within a dense block, encourag
 
 A dense block has L layers; each layer receives concatenated outputs of all preceding layers. Transition layers use batch normalization, 1×1 convolution and average pooling to compress/downsample. Common variants: DenseNet-121/169/201.
 
-The input image tensor is X∈R^(B×C×H×W). Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+The input image tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution operator
 
-Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]. Output size: floor((N+2P−D(K−1)−1)/S+1).
+$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
 
 ### 3.2 Model-specific mathematics
 
-x_l=H_l([x_0,x_1,...,x_(l−1)]), where [.] denotes channel concatenation. If each layer adds growth rate k channels, C_l=C_0+k·l. A compression factor θ gives C_out=floor(θC_in) at transitions.
+$x_l=H_l([x_0,x_1,...,x_(l−1)])$, where [.] denotes channel concatenation. If each layer adds growth rate k channels, $C_l=C_0+k·l$. A compression factor θ gives $C_out=floor(θC_in) at transitions.$
 
 ### 3.3 Feature aggregation and nonlinearities
 
-ReLU(x)=max(0,x); GELU(x)=xΦ(x). Concatenation joins channels and addition combines aligned tensors elementwise. These operations are not interchangeable: concatenation increases channel count, while addition requires compatible shapes.
+$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. These operations are not interchangeable: concatenation increases channel count, while addition requires compatible shapes.
 
 ## 4. Loss functions
 
-For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy, or a weighted combination L=λL_CE+(1−λ)L_Dice. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
+For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy, or a weighted combination L=λL_CE+(1−λ)L_Dice$. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
 
 ## 5. Training recipe
 
