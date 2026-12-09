@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-An 18-layer residual network using identity shortcuts to make optimization of deeper CNNs easier.
+ResNet18 is a compact member of the Residual Network family. It organizes convolutional layers into residual blocks, where a block learns a transformation of its input and adds the original input back through an identity shortcut whenever tensor dimensions permit. This simple connection changes the optimization problem: instead of forcing a stack of layers to learn a complete mapping, the block can learn a residual correction to the input representation.
+
+The motivation came from the difficulty of optimizing very deep plain networks. Adding layers does not automatically improve training accuracy; deeper plain networks can become harder to optimize. Identity shortcuts provide a direct path for information and gradients, helping the network train effectively while learning progressively refined features. ResNet18 uses the basic two-convolution residual block and is relatively lightweight compared with deeper ResNet variants.
+
+**Comparison with related models.** Compared with ResNet34, ResNet18 has fewer residual blocks and lower computational cost, making it a practical baseline for smaller datasets or limited hardware. ResNet34 uses the same basic-block idea but adds depth. Compared with VGG16, ResNet18 introduces shortcut connections and generally offers a more optimization-friendly design. Compared with ResNet50, ResNet18 uses basic blocks rather than bottleneck blocks; ResNet50 is deeper and uses 1×1–3×3–1×1 transformations to manage channel dimensions and computation.
+
+ResNet18 is often a good first residual baseline for transfer learning, medical image classification and moderate-scale vision tasks. For small datasets, pretrained weights and careful augmentation may matter more than choosing a deeper variant. For dense prediction, its encoder can be paired with a decoder, but the classification head must be adapted or removed.
 
 ## 2. Architecture and data flow
 
