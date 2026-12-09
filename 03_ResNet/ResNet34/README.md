@@ -1,71 +1,76 @@
 # ResNet-34
 
-> **Family:** 03 ResNet · **Introduced:** 2015 · **Authors:** Kaiming He et al.
+> **Introduced:** 2015  
+> **Folder:** 03_ResNet/ResNet34
 
-## 1. Overview
-A 34-layer residual network that extends ResNet-18 with more basic blocks.
+## 1. Overview and motivation
 
-## 2. Architecture
-Same stem and stage widths as ResNet-18, but block counts [3,4,6,3]; each basic block contains two 3×3 convolutions.
+A 34-layer residual CNN that deepens ResNet-18 while retaining two-convolution basic residual blocks.
 
-### Data flow
-`Input → convolutional feature extraction → nonlinear transformation / downsampling → task head → logits or dense prediction`
+## 2. Architecture and data flow
 
-More residual blocks increase representational depth while preserving shortcut-based optimization.
+Four residual stages use [3,4,6,3] basic blocks; stage widths 64,128,256,512; downsampling occurs at stage transitions; global average pooling before classification.
+
+A CNN input is commonly X ∈ R^(B×C×H×W): batch, channels, height and width. Early layers learn edges/textures; deeper layers combine them into semantic patterns. Exact tensor sizes depend on padding, stride, dilation and pooling.
 
 ## 3. Mathematical foundations
 
-### Convolution
-For input tensor X and kernel K, a 2-D convolution (deep-learning libraries commonly implement cross-correlation) is
-```
-Y[i,j,o] = b[o] + Σ_c Σ_u Σ_v K[u,v,c,o] X[iS+u−P, jS+v−P, c]
-```
-where S is stride, P is padding, c indexes input channels and o output channels. Output size is
-```
-H_out = floor((H + 2P − K_h)/S) + 1
-W_out = floor((W + 2P − K_w)/S) + 1
-```
+### 3.1 Convolution
 
-### Non-linearity and objective
-Residual mapping H(x)=F(x)+x; identity shortcut requires matching tensor shapes. For downsampling blocks, stride 2 and a 1×1 projection align channels and spatial sizes.
+Y[k,i,j] = b[k] + Σ(c,u,v) W[k,c,u,v] X[c, iS+uD−P, jS+vD−P].
 
-For a multi-class task, softmax and cross-entropy are
-```
-p_k = exp(z_k) / Σ_j exp(z_j)
-L_CE = −(1/N) Σ_n Σ_k y[n,k] log(p[n,k])
-```
-For binary or multi-label tasks, use sigmoid with binary cross-entropy as appropriate.
+Here W is a learnable kernel, b is bias, S stride, D dilation and P padding. Output size per axis is floor((N+2P−D(K−1)−1)/S+1).
 
-## 4. Why this design works
-Useful when ResNet-18 is under-capacity and hardware permits additional compute; less parameter-efficient than bottleneck ResNets at greater depth.
+### 3.2 Model-specific principle
 
-## 5. Strengths and limitations
-- **Strengths:** clear architectural idea; useful baseline; transferable feature representations.
-- **Limitations:** performance depends on dataset size, preprocessing, regularization and compute; architecture alone does not guarantee generalization.
-- **Practical note:** report parameter count, FLOPs, input resolution, latency, peak GPU memory and validation metrics.
+Each block computes y=ReLU(F(x)+x). For dimension-changing blocks, shortcut uses a 1×1 projection with stride 2. Additive identity path lets the block learn a residual correction.
 
-## 6. Implementation checklist
-1. Define input channels, image size and number of output classes.
-2. Verify tensor shapes after every stage with a dummy batch.
-3. Use train/validation/test separation without patient or subject leakage.
-4. Choose augmentation and normalization using training data only.
-5. Track training and validation loss; use early stopping only on validation data.
-6. Save the best validation checkpoint and random seed.
-7. Evaluate once on the held-out test set; report confidence intervals when feasible.
+### 3.3 Activation and normalization
 
-## 7. Suggested experiments
-- Compare from-scratch training against transfer learning.
-- Test learning rates (e.g. 1e-3, 3e-4, 1e-4) and at least three random seeds.
-- Ablate normalization, augmentation and classifier/head choices.
-- For segmentation, report Dice, IoU, sensitivity and specificity; for classification, report macro-F1, balanced accuracy and AUROC.
+ReLU(x)=max(0,x). Batch normalization: x̂=(x−μ_B)/sqrt(σ²_B+ε), then y=γx̂+β. These operations introduce non-linearity and can stabilize optimization.
 
-## 8. Reference
-He et al., Deep Residual Learning for Image Recognition, CVPR 2016.
+## 4. Training objective
 
-## 9. Further reading
-- Original paper linked by title/author search.
-- PyTorch documentation: `torch.nn.Conv2d`, `torch.nn.BatchNorm2d`, `torch.nn.ReLU`, `torch.nn.CrossEntropyLoss`.
-- See the repository root README for installation, conventions and contribution guidance.
+For single-label classification, cross-entropy is L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c], where p=softmax(z). For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
 
----
-*This page explains the canonical concept. The implementation and exact layer configuration in this repository should be checked against its accompanying code; variants may differ from the original paper.*
+## 5. Training workflow
+
+1. Split data at the correct independent unit (patient/person/video/site when applicable).
+2. Apply consistent resizing/cropping; calculate normalization statistics on training data only.
+3. Initialize from scratch or document the pretrained checkpoint.
+4. Record optimizer, learning rate, batch size, scheduler, epochs and random seed.
+5. Monitor validation metrics and avoid tuning against the test set.
+6. Evaluate on a held-out test set; report repeated-seed variation where feasible.
+
+## 6. Strengths and limitations
+
+More capacity than ResNet18 while simpler than bottleneck ResNets; higher compute and memory demand.
+
+## 7. Evaluation
+
+For classification report accuracy, macro-F1, per-class precision/recall, confusion matrix and ROC-AUC where appropriate. For segmentation report Dice, IoU, sensitivity and Hausdorff distance; for detection report mAP at stated IoU thresholds. Include parameter count, FLOPs, latency, input size and hardware for fair comparisons.
+
+## 8. PyTorch implementation guide
+
+Build the network from torch.nn convolution, activation, normalization, pooling, feature blocks and a task-specific head. Keep model definition separate from the training loop. Test tensor shapes with a dummy batch and verify gradients before long training. Record framework and CUDA versions.
+
+## 9. Practical use
+
+Choose this model when its accuracy/complexity trade-off matches the dataset size, image resolution, compute budget and target task. Compare it with a simpler baseline and a current strong baseline; historical importance does not guarantee best performance today.
+
+## 10. Limitations and responsible use
+
+Benchmark performance alone does not establish generalization. Check class imbalance, domain shift, calibration, subgroup performance and data leakage. Medical predictions are research support only and require external validation and qualified clinical oversight.
+
+## 11. Original reference
+
+He et al. (2015): https://arxiv.org/abs/1512.03385
+
+## 12. Suggested files
+
+- model.py — architecture definition
+- train.py — reproducible training entry point
+- evaluate.py — inference and metrics
+- config.yaml — experiment settings
+
+> **Implementation status:** This document explains the model. It does not claim that code, pretrained weights or benchmark results are already included.
