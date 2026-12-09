@@ -11,21 +11,21 @@ Faster R-CNN is a two-stage detector: a Region Proposal Network (RPN) proposes c
 
 A shared convolutional backbone feeds an RPN that predicts objectness and anchor offsets. Proposal boxes are filtered, RoI Pooling/Align extracts fixed-size features, and the second-stage head predicts classes and refined boxes.
 
-Medical image inputs may be 2D images X∈R^(C×H×W) or 3D volumes X∈R^(C×D×H×W). C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution
 
-2D: Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]. 3D: Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]. Padding/stride determine output shape.
+2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
 
 ### 3.2 Model-specific mathematics
 
-For anchor a and ground-truth box g, encoded offsets are t_x=(g_x−a_x)/a_w, t_y=(g_y−a_y)/a_h, t_w=log(g_w/a_w), t_h=log(g_h/a_h). RPN loss combines binary objectness and smooth-L1 box regression; second-stage loss combines classification and box regression.
+For anchor a and ground-truth box g, encoded offsets are $t_x=(g_x−a_x)/a_w, t_y=(g_y−a_y)/a_h, t_w=log(g_w/a_w), t_h=log(g_h/a_h)$. RPN loss combines binary objectness and smooth-L1 box regression; second-stage loss combines classification and box regression.
 
 ### 3.3 Segmentation objective
 
-Soft Dice loss: L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε). Cross-entropy: L_CE=−Σ_iΣ_c y_ic log(p_ic). A combined objective is L=λL_CE+(1−λ)L_Dice. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
 
 ## 4. Data preparation
 
