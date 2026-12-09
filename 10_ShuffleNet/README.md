@@ -1,31 +1,43 @@
-# 10. ShuffleNet Architectures
+# ShuffleNet Architectures
 
-> Family: ShuffleNet V1 · ShuffleNet V2
+ShuffleNet targets efficient inference on mobile and embedded hardware. It uses grouped pointwise convolution to reduce channel-mixing cost and channel shuffle to overcome the communication limitation introduced by grouping.
 
-## Overview
-ShuffleNet targets devices with limited compute. It uses grouped pointwise convolution to reduce operations and **channel shuffle** to let information move between channel groups.
+## Why channel shuffle is needed
 
-## Version comparison
+A grouped 1×1 convolution divides channels into groups. Each group processes only its own subset, so information from one group cannot directly mix with channels in another group during that operation. Repeating grouped convolutions without cross-group communication can isolate information pathways.
 
-| Version | Main idea | Block design | Practical trade-off |
+Channel shuffle reshapes the channel dimension into a group structure, transposes the group and within-group axes, and flattens the result. This redistributes channels across groups before the next grouped convolution. The operation is a data rearrangement rather than a learned convolution.
+
+## ShuffleNetV1 unit
+
+The original ShuffleNet unit uses grouped 1×1 pointwise convolution, channel shuffle, depthwise 3×3 convolution, and another grouped pointwise convolution. For stride 1, the transformed branch is combined with the input using a shortcut strategy. For downsampling units, the architecture uses a stride-2 path and combines branch outputs by concatenation, increasing the output channel count.
+
+**Flow:** Grouped 1×1 Conv → Channel Shuffle → Depthwise 3×3 Conv → Grouped 1×1 Conv → Shortcut / branch aggregation.
+
+## ShuffleNetV2 unit
+
+ShuffleNetV2 emphasizes practical memory access cost and platform efficiency, not only theoretical FLOPs. For stride 1, the input channels are split into two branches: one branch is kept as an identity path, while the other passes through pointwise, depthwise, and pointwise convolutions. The two branches are concatenated and channel-shuffled.
+
+For stride 2, both branches perform transformations so spatial resolution is reduced; their outputs are concatenated and shuffled. This split-transform-concatenate pattern supports efficient computation and information exchange.
+
+**Stride-1 flow:** Split channels → Identity branch + Conv branch → Concatenate → Channel Shuffle.
+
+**Stride-2 flow:** Two transformation branches with downsampling → Concatenate → Channel Shuffle.
+
+## Width variants
+
+ShuffleNetV2 x0.5, x1.0, x1.5, and x2.0 refer to width configurations that scale channel capacity. Wider variants generally increase feature capacity as well as compute and memory. The core unit remains the same.
+
+## Architectural comparison
+
+| Design | Main operation | Information flow | Defining idea |
 |---|---|---|---|
-| **ShuffleNet V1** (2017) | Grouped 1×1 convolution + channel shuffle | Pointwise group conv, depthwise conv and channel shuffle | Low theoretical computation; grouped operations may not be fast on every device |
-| **ShuffleNet V2** (2018) | Hardware-aware design guidelines | Channel split, efficient branches, depthwise convolution and channel shuffle | Focuses on real speed and memory access, not FLOPs alone |
+| ShuffleNetV1 | Grouped pointwise + depthwise convolution | Channel shuffle connects groups between operations | Reduce convolution cost while enabling cross-group communication |
+| ShuffleNetV2 | Channel split, branch transform, concatenate, shuffle | One identity and one transform branch for stride 1 | Optimize practical speed and memory access |
+| x0.5 / x1.0 / x1.5 / x2.0 | Same V2 unit with different widths | More or fewer channels per stage | Scale capacity to device constraints |
 
-## What is channel shuffle?
-Grouped convolution divides channels into groups. Without communication, information can become isolated. Channel shuffle reshapes channels into groups, transposes group and within-group axes, then flattens them. The next grouped convolution can receive information from different previous groups.
+## ShuffleNet versus MobileNet
 
-## V1 vs V2 in simple terms
-V1 primarily reduces arithmetic cost through grouped convolution. V2 emphasizes practical speed: avoid excessive group convolution, reduce memory access and keep split/concat operations efficient. Therefore, fewer FLOPs alone do not reliably predict runtime.
+Both use depthwise convolution for efficiency. MobileNet's key building blocks are depthwise separable convolution (V1) and inverted residual/linear bottleneck blocks (V2/V3). ShuffleNet uses grouped pointwise convolutions and channel shuffle to manage channel communication, with V2 adding split branches and hardware-aware design.
 
-## When to use
-Use ShuffleNet to learn efficient CNN design or target constrained hardware. Benchmark on the actual device; include MobileNet and EfficientNet as lightweight comparisons.
-
-## Evaluation checklist
-Record accuracy, macro-F1, model size, measured latency, throughput and memory. Use identical batch size, input resolution and runtime settings.
-
-## Repository implementation
-This directory contains model.py. Inspect it to confirm the exact ShuffleNet version and configuration implemented here.
-
-## References
-Zhang et al., *ShuffleNet* (2017); Ma et al., *ShuffleNet V2: Practical Guidelines for Efficient CNN Architecture Design* (2018).
+**Repository note:** This folder currently contains a family-level `model.py`, not separate variant directories. Confirm whether the code implements V1 or V2 and its width multiplier before using the model.

@@ -1,36 +1,34 @@
-# 06. EfficientNet Architectures
+# EfficientNet Architectures
 
-> Family: EfficientNet B0–B7 · EfficientNetV2
+EfficientNet focuses on balancing network depth, width, and input resolution instead of scaling only one dimension. Its original family uses a mobile inverted bottleneck convolution (MBConv) as the main building block and applies compound scaling to create larger variants.
 
-## Overview
-EfficientNet balances network depth, width and input resolution using **compound scaling**. Instead of making a model deeper or wider in isolation, it scales all three dimensions together.
+## MBConv block
 
-## Variant comparison
+An MBConv block typically expands the input channels with a 1×1 pointwise convolution, applies a depthwise spatial convolution to each channel, and projects the result back to a narrower output channel space with another 1×1 convolution. The depthwise convolution performs spatial filtering independently per channel; the pointwise convolution mixes information across channels.
 
-| Variant | Relative size | Typical role | Trade-off |
-|---|---|---|---|
-| **B0** | Smallest baseline | Efficient starting point | Lower capacity than larger variants |
-| **B1–B3** | Gradually larger | Moderate accuracy/compute needs | Increasing memory and latency |
-| **B4–B5** | Large | Higher-capacity classification | Requires more compute and larger inputs |
-| **B6–B7** | Very large | High-resource settings | Expensive training and inference |
-| **EfficientNetV2** | Redesigned family | Faster training in many settings | Different block/stage design; not simply another B-size |
+Squeeze-and-Excitation (SE) recalibrates channels. It globally summarizes each channel, passes the summary through a small gating network, and scales the feature channels according to the learned channel weights. When input and output dimensions match and the block configuration allows it, a residual shortcut connects the block input to its output. EfficientNet also uses Swish/SiLU-style activation in its original design.
 
-## Core building blocks
-EfficientNet commonly uses **MBConv** blocks: channel expansion → depthwise convolution → squeeze-and-excitation channel recalibration → projection. Some blocks include a skip connection when shapes allow it. EfficientNetV2 also uses fused-MBConv in parts of the network.
+**Flow:** Expand channels → Depthwise convolution → SE channel recalibration → Pointwise projection → optional residual addition.
 
-Compound scaling is commonly expressed as depth = α^φ, width = β^φ and resolution = γ^φ, with coefficients selected under a compute constraint.
+## Stem, stages, and head
 
-## When to use
-- Start with **B0** when compute is limited or you need a quick baseline.
-- Try **B1–B3** for a moderate increase in capacity.
-- Consider **B4+** only when data, resolution and GPU memory support it.
-- Consider **EfficientNetV2** when training speed and its updated block design are important.
+The network begins with a stem convolution. A sequence of MBConv stages progressively changes spatial resolution and channel width. A final convolutional head expands features before global average pooling and a classification layer. Different stages use different kernel sizes, expansion ratios, repeats, and strides.
 
-## Important caution
-Higher model size does not guarantee better validation performance. Resolution, augmentation, learning-rate schedule, pretrained weights and dataset size all matter.
+## Compound scaling
 
-## Repository implementation
-This folder has model.py. Inspect it to confirm the exact variant and constructor available; the family table does not imply every variant is implemented.
+EfficientNet's scaling method increases depth, width, and input resolution together using a coordinated scaling rule. The intention is to maintain a balanced architecture: more layers alone may not exploit additional channels or higher-resolution inputs, while increasing resolution alone may not provide enough feature capacity. The B0 model is the baseline; B1 through B7 are progressively scaled configurations.
 
-## Reference
-Tan & Le, *EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks* (2019).
+## Architectural comparison
+
+| Variant | Relationship to baseline | Architectural implication |
+|---|---|---|
+| EfficientNet-B0 | Baseline configuration | Smallest starting point in the original B0–B7 family |
+| EfficientNet-B1–B3 | Gradually scaled depth, width, and resolution | Moderate increases in representational capacity and compute |
+| EfficientNet-B4–B5 | Larger compound-scaled configurations | More capacity with greater memory and latency requirements |
+| EfficientNet-B6–B7 | Largest configurations in the original family | High compute and input-resolution demands |
+
+## EfficientNet versus MobileNet
+
+Both use efficient convolutional ideas such as depthwise separable operations or inverted bottlenecks. EfficientNet's defining contribution is compound scaling across depth, width, and resolution, combined with MBConv and SE in the original family. MobileNet's family is more explicitly organized around mobile deployment and latency-conscious building blocks; its versions use different block designs.
+
+**Repository note:** This folder currently contains a family-level `model.py`, not separate B0–B7 directories. Verify the implemented variant and input resolution in code before training or reporting results.

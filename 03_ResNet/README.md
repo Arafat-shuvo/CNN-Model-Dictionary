@@ -1,36 +1,38 @@
-# 03. ResNet Architectures
+# ResNet Architectures
 
-> Models: ResNet18 · ResNet34 · ResNet50 · ResNet101
+ResNet (Residual Network) addresses the optimization difficulty that can appear when ordinary CNNs become very deep. Its central idea is the shortcut connection: a block learns a residual transformation and adds the block input back to that transformation.
 
-## Overview
-ResNet uses shortcut connections so a block learns a residual change instead of the complete mapping. This helps optimization as networks become deeper.
+## Residual learning
 
-## Model comparison
+Instead of directly learning a mapping H(x), a residual block learns F(x) and produces y = F(x) + x. The shortcut gives information and gradients a direct path through the network. When input and output dimensions differ, a projection shortcut—commonly a 1×1 convolution, sometimes with stride—matches the dimensions before addition.
 
-| Model | Depth | Residual block | Stage layout | Summary |
-|---|---:|---|---|---|
-| **ResNet18** | 18 | Basic: 2 × 3×3 conv | [2, 2, 2, 2] | Compact baseline |
-| **ResNet34** | 34 | Basic: 2 × 3×3 conv | [3, 4, 6, 3] | Deeper basic-block network |
-| **ResNet50** | 50 | Bottleneck: 1×1 → 3×3 → 1×1 | [3, 4, 6, 3] | Higher-capacity bottleneck model |
-| **ResNet101** | 101 | Bottleneck: 1×1 → 3×3 → 1×1 | [3, 4, 23, 3] | Deep feature extractor |
+A residual stage usually contains multiple blocks. Downsampling occurs at stage transitions, where spatial resolution is reduced and channel width increases. Batch normalization and ReLU are used around convolution operations in the standard designs.
 
-## Understand the differences
-- **ResNet18 vs ResNet34:** both use basic blocks; ResNet34 repeats more blocks.
-- **ResNet34 vs ResNet50:** ResNet50 changes to bottleneck blocks. The 1×1 layers reduce and expand channels around the 3×3 operation.
-- **ResNet50 vs ResNet101:** same general bottleneck design, but ResNet101 has many more blocks in stage three.
-- A shortcut adds the block input to its transformed output. A projection shortcut aligns dimensions when required.
+**Basic block flow:** Input → 3×3 Conv → BatchNorm → ReLU → 3×3 Conv → BatchNorm → Add shortcut → ReLU.
 
-## Which one should you choose?
-- **ResNet18:** limited compute, quick experiments and compact baselines.
-- **ResNet34:** deeper basic-block alternative.
-- **ResNet50:** common transfer-learning backbone for classification and encoder-based tasks.
-- **ResNet101:** extra capacity when data and compute justify it.
+## BasicBlock: ResNet18 and ResNet34
 
-## Practical evaluation
-Compare with the same split, input size and fine-tuning policy. Report macro-F1 for imbalanced data, plus latency and peak memory—depth alone does not identify the best model.
+ResNet18 and ResNet34 use the BasicBlock. Each block contains two 3×3 convolutions. The shortcut is an identity mapping when tensor dimensions match; otherwise, a projection/downsampling shortcut aligns the tensors. ResNet18 uses fewer blocks per stage, while ResNet34 adds more BasicBlocks. Their internal block design remains the same.
 
-## Repository implementation
-Each variant has a separate folder and model.py entry point. Check the constructor and supported options.
+## Bottleneck: ResNet50 and ResNet101
 
-## Reference
-He et al., *Deep Residual Learning for Image Recognition* (2015).
+ResNet50 and ResNet101 use a bottleneck block with a 1×1 → 3×3 → 1×1 convolution sequence. The first 1×1 convolution reduces channel width, the 3×3 convolution performs spatial feature extraction, and the final 1×1 convolution expands the channels again. This arrangement controls computation while allowing deeper networks. The shortcut is added after the residual branch; a projection is used when dimensions do not match.
+
+ResNet101 repeats bottleneck blocks more often than ResNet50. It increases depth and representational capacity but also increases training and inference cost.
+
+**Bottleneck flow:** Input → 1×1 channel reduction → 3×3 spatial convolution → 1×1 channel expansion → Add shortcut → Activation.
+
+## Architectural comparison
+
+| Model | Residual block | Main structural change | What it means |
+|---|---|---|---|
+| ResNet18 | BasicBlock: 3×3, 3×3 | Fewer blocks | Compact residual baseline |
+| ResNet34 | BasicBlock: 3×3, 3×3 | More blocks than ResNet18 | More depth with the same block design |
+| ResNet50 | Bottleneck: 1×1, 3×3, 1×1 | Switches to bottleneck blocks | Deeper network with controlled channel computation |
+| ResNet101 | Bottleneck: 1×1, 3×3, 1×1 | More bottleneck blocks than ResNet50 | Greater depth and cost |
+
+## Why the shortcut matters
+
+The residual addition is element-wise, so the two branches must have matching tensor shapes. Identity shortcuts add no learned transformation. Projection shortcuts use a learned mapping to match channels and/or spatial size. This is different from U-Net skip connections: ResNet adds the block input to the block output, while U-Net commonly concatenates encoder features with decoder features at matching resolutions.
+
+**Repository note:** The current subfolders are ResNet18, ResNet34, ResNet50, and ResNet101. Confirm block counts, stride placement, and normalization details from the corresponding implementation.

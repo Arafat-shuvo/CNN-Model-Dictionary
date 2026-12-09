@@ -1,34 +1,34 @@
-# 09. ConvNeXt Architectures
+# ConvNeXt Architectures
 
-> Family variants: ConvNeXt-Tiny · Small · Base · Large · ConvNeXt V2
+ConvNeXt revisits a conventional convolutional network using design choices popularized by modern vision transformers. It retains convolution as its core operation but updates the stem, stage structure, normalization, activation, and block layout to create a modernized hierarchical CNN.
 
-## Overview
-ConvNeXt is a modernized convolutional network. It keeps convolution at its core but adopts design choices associated with newer vision architectures, showing that carefully designed CNNs remain competitive.
+## ConvNeXt block
 
-## Variant comparison
+A typical ConvNeXt block applies a 7×7 depthwise convolution, then LayerNorm, then a pointwise channel expansion (implemented as a linear layer or 1×1 convolution), GELU activation, and a pointwise projection back to the original channel dimension. A residual shortcut adds the block input to the transformed output. Layer scale and stochastic depth may be used in standard configurations.
 
-| Variant | Relative scale | Typical use | Trade-off |
+The 7×7 depthwise convolution gives each channel a relatively large spatial receptive field without performing full cross-channel mixing. The pointwise expansion and projection perform channel mixing efficiently. LayerNorm is used instead of the BatchNorm pattern common in many earlier CNNs.
+
+**Block flow:** 7×7 Depthwise Conv → LayerNorm → Channel expansion → GELU → Channel projection → Residual addition.
+
+## Hierarchical stages
+
+ConvNeXt uses a multi-stage hierarchy. A stem downsamples the input and creates the initial channel representation. Between stages, downsampling layers reduce spatial resolution and increase channel width. Each stage repeats ConvNeXt blocks at its own resolution. The final representation is globally pooled and passed to the classification head.
+
+## Model sizes
+
+ConvNeXt-Tiny, Small, Base, and Large share the same general block design but use different channel dimensions and block counts. Larger variants provide more capacity and require more computation and memory. The labels refer to model scale, not a different core block.
+
+## Architectural comparison
+
+| Variant | Core block | What changes | Practical implication |
 |---|---|---|---|
-| **ConvNeXt-Tiny** | Smallest common variant | Practical starting point | Lowest compute among these four |
-| **ConvNeXt-Small** | Larger | More capacity | Higher memory and latency |
-| **ConvNeXt-Base** | Larger again | General-purpose backbone | Needs more compute |
-| **ConvNeXt-Large** | Largest | High-resource experiments | Expensive to train and deploy |
-| **ConvNeXt V2** | Updated family | Adds revised training recipe and components such as GRN | Not simply another size in the original series |
+| ConvNeXt-Tiny | 7×7 depthwise + pointwise MLP-like channel mixing + residual | Smallest configuration in this set | Lower-capacity, lower-cost starting point |
+| ConvNeXt-Small | Same block | Wider/deeper configuration than Tiny | Increased representation and compute |
+| ConvNeXt-Base | Same block | Larger stage dimensions/configuration | Higher capacity and resource use |
+| ConvNeXt-Large | Same block | Largest configuration in this set | Highest capacity and deployment cost |
 
-## Core block
-A typical ConvNeXt block uses a 7×7 depthwise convolution, LayerNorm, channel expansion, GELU, projection and a residual connection. Stage downsampling gradually reduces spatial size and increases channel width.
+## ConvNeXt versus a Vision Transformer
 
-## Compare with ResNet
-ResNet commonly uses 3×3 convolutions in residual blocks and batch normalization. ConvNeXt uses larger depthwise kernels, LayerNorm and a modernized block layout. Both use residual shortcuts, but their internal operations differ.
+A Vision Transformer uses self-attention to mix information across tokens. ConvNeXt uses convolutional operations, including depthwise spatial filtering and pointwise channel mixing. Its block borrows some modern training and design choices, but it is still a CNN and does not become a transformer.
 
-## When to use
-Start with Tiny when compute is limited. Move to Small or Base if validation performance justifies the cost. Large is best reserved for settings with enough data and hardware. For edge deployment, compare with MobileNet or EfficientNet.
-
-## Experiment checklist
-Compare under identical data splits and input resolution. Report accuracy, macro-F1, parameter count, latency and peak memory. Document pretrained weights and fine-tuning strategy.
-
-## Repository implementation
-This folder contains model.py. Inspect it to identify the exact ConvNeXt variant available; the family comparison does not imply all sizes are implemented.
-
-## Reference
-Liu et al., *A ConvNet for the 2020s* (2022).
+**Repository note:** This folder currently contains a family-level `model.py`, not separate size-specific directories. Check the code for exact stage depths, channel dimensions, normalization, and stochastic-depth settings.

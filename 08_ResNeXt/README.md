@@ -1,36 +1,34 @@
-# 08. ResNeXt Architectures
+# ResNeXt Architectures
 
-> Common variants: ResNeXt-50 · ResNeXt-101 · grouped bottleneck designs
+ResNeXt extends residual networks with a multi-branch transformation called a cardinality-based block. Its central idea is to split the transformation into multiple parallel paths, apply similar operations in each path, and aggregate their outputs. The number of parallel paths is called cardinality.
 
-## Overview
-ResNeXt extends residual networks with **cardinality**—the number of parallel transformations inside a block. Grouped convolutions let channel groups learn transformations in parallel, then aggregate their results.
+## Grouped transformations
 
-## Variant comparison
+A ResNeXt bottleneck commonly follows a 1×1 → 3×3 grouped convolution → 1×1 pattern. The first 1×1 convolution adjusts channel width. The 3×3 grouped convolution divides channels into groups so each group processes a subset of channels. The final 1×1 convolution combines the group outputs and restores the required channel dimension. A residual shortcut is added, as in ResNet.
 
-| Variant | Depth | Typical block | Main difference |
-|---|---:|---|---|
-| **ResNeXt-50** | 50 | Grouped bottleneck | Lower-cost entry to aggregated residual learning |
-| **ResNeXt-101** | 101 | Grouped bottleneck | Deeper feature extractor with higher compute demand |
-| **32×4d** | Depends on depth | 32 groups, bottleneck width 4d | Common cardinality/width configuration |
-| **Other group settings** | Depends on depth | Different cardinality and width | Trade capacity, memory and compute |
+The grouped 3×3 convolution is a compact way to represent multiple transformations. Increasing cardinality increases the number of groups/parallel transformations while keeping the overall block pattern similar. The grouped operations must be configured so their channel dimensions are divisible by the group count.
 
-The notation 32×4d describes a design setting, not a separate network depth.
+**Flow:** Input → 1×1 channel reduction → 3×3 grouped convolution → 1×1 channel expansion → Add residual shortcut → Activation.
 
-## ResNet vs ResNeXt
-- **ResNet:** a residual block learns one main transformation, then adds the shortcut.
-- **ResNeXt:** the residual transformation uses multiple grouped paths (aggregated transformations), then combines with the shortcut.
-- Both use residual addition; ResNeXt adds cardinality as another capacity dimension.
+## Cardinality and width
 
-## Strengths and limitations
-**Strengths:** strong feature representations and a systematic way to increase cardinality without simply making the network deeper.
+ResNeXt is often described using notation such as 32×4d: 32 groups (cardinality) with a per-group width of 4. The exact internal channel dimensions depend on the implementation and stage. The design emphasizes cardinality as a way to increase representational diversity, alongside depth and width.
 
-**Limitations:** grouped-convolution speed depends on hardware and kernel support. More groups do not guarantee faster inference.
+## Common variants
 
-## When to use
-Choose ResNeXt to study grouped convolution and compare cardinality against depth or width. Use ResNet as a simpler baseline and measure actual latency before deployment.
+**ResNeXt50_32x4d** uses a 50-layer residual bottleneck architecture with grouped transformations and cardinality 32, with a per-group width configuration of 4d.
 
-## Repository implementation
-This folder includes model.py. Inspect it to confirm which depth and group configuration are exposed; the table describes common family settings.
+**ResNeXt101_32x8d** uses a deeper 101-layer network and a wider per-group configuration. It therefore increases both depth and the capacity of grouped transformations, with a corresponding rise in compute and memory use.
 
-## Reference
-Xie et al., *Aggregated Residual Transformations for Deep Neural Networks* (2017).
+## Architectural comparison
+
+| Model | Depth | Grouped transformation | Architectural consequence |
+|---|---|---|---|
+| ResNeXt50_32x4d | 50-layer family configuration | 32 groups, 4d per-group width | Moderate-depth cardinality-based residual model |
+| ResNeXt101_32x8d | 101-layer family configuration | 32 groups, 8d per-group width | Deeper and wider grouped transformations; higher resource demand |
+
+## ResNeXt versus ResNet
+
+Both use residual shortcuts and bottleneck-style stages. Standard ResNet uses a regular convolution in the bottleneck's spatial transformation. ResNeXt uses grouped convolution, which creates multiple transformation groups within the same block. This is not the same as Inception: Inception uses visibly different parallel branches (different kernel paths) and concatenates their outputs, while ResNeXt uses grouped transformations within a unified residual bottleneck.
+
+**Repository note:** This folder currently contains a family-level `model.py`, not named variant subfolders. The common variants above are explanatory references; verify actual group count and width from the implementation.

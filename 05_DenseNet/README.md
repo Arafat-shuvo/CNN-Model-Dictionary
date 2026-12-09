@@ -1,37 +1,33 @@
-# 05. DenseNet Architectures
+# DenseNet Architectures
 
-> Family variants: DenseNet-121 · DenseNet-169 · DenseNet-201 · DenseNet-264
+DenseNet (Densely Connected Convolutional Network) encourages feature reuse by connecting each layer to every later layer within a dense block. A layer does not receive only the output of the immediately preceding layer; it receives the concatenation of all earlier feature maps in that block.
 
-## Overview
-DenseNet connects each layer to the feature maps produced by all earlier layers in the same dense block. It uses **concatenation**, not residual addition, to encourage feature reuse and information flow.
+## Dense connectivity
 
-## Variant comparison
+Let the input to a dense block be x₀. The first layer produces x₁ = H₁(x₀). The next layer receives [x₀, x₁], and produces x₂ = H₂([x₀, x₁]). A later layer receives [x₀, x₁, x₂], and so on. Here, brackets mean channel-wise concatenation, not element-wise addition.
 
-| Variant | Depth | Relative capacity / cost | Practical note |
-|---|---:|---|---|
-| **DenseNet-121** | 121 | Lowest among these common variants | Practical transfer-learning starting point |
-| **DenseNet-169** | 169 | Higher | More depth and computation |
-| **DenseNet-201** | 201 | Higher still | Useful when extra capacity helps |
-| **DenseNet-264** | 264 | Highest | Heavy; needs sufficient resources |
+Each layer typically uses BatchNorm, ReLU, and a 3×3 convolution. A bottleneck variant inserts a 1×1 convolution before the 3×3 convolution to reduce the number of input channels and computation. The growth rate controls how many new feature channels each layer contributes. Because earlier features remain available, later layers can reuse low-level and mid-level representations.
 
-Exact parameter count and runtime depend on implementation and classifier configuration.
+## Dense blocks and transition layers
 
-## How dense connections work
-Layer l receives the concatenation of all previous feature maps: x_l = H_l([x_0, x_1, ..., x_(l-1)]). Each layer adds a small number of channels, called the **growth rate**. Transition layers typically use batch normalization, 1×1 convolution and average pooling to reduce channels and spatial size.
+A DenseNet alternates dense blocks with transition layers. A transition layer commonly uses BatchNorm, 1×1 convolution, and average pooling. The 1×1 convolution can compress the channel dimension, while average pooling reduces spatial resolution. This controls the growth of feature maps between dense blocks.
 
-## Strengths and limitations
-**Strengths:** feature reuse, direct information flow and often good parameter efficiency relative to depth.
+**Flow:** Stem convolution/pooling → Dense Block → Transition → Dense Block → Transition → Dense Block → final normalization / activation → global average pooling → classifier.
 
-**Limitations:** concatenated activations can consume substantial memory. Repeated concatenation may also affect runtime depending on hardware and implementation.
+## DenseNet121, DenseNet169, and DenseNet201
 
-## Choosing a variant
-Start with DenseNet-121. Move to 169 or 201 only if validation results justify the extra cost. A deeper model is not automatically better, especially with small datasets.
+These common variants share the dense connectivity principle but differ in how many layers are placed across their dense blocks. Increasing the depth provides more opportunities for feature reuse and transformation, while increasing computation, activation storage, and memory demand. The number in the model name is a depth designation, not a claim about accuracy.
 
-## Experiment checklist
-Keep preprocessing, split and pretrained-weight policy consistent. Report accuracy, macro-F1, parameter count, inference latency and peak memory. For medical datasets, split by patient before extracting slices or patches.
+## Architectural comparison
 
-## Repository implementation
-This directory provides model.py. Check its constructor to identify the exact configuration exposed here; the table describes common family variants.
+| Variant | Connectivity | Main difference | Consequence |
+|---|---|---|---|
+| DenseNet121 | Every layer receives earlier block features | Shallower configuration | Lower depth and resource demand among these variants |
+| DenseNet169 | Same dense-block design | More layers than DenseNet121 | Deeper feature transformations and greater cost |
+| DenseNet201 | Same dense-block design | More layers than DenseNet169 | Deepest of these variants and generally highest activation-memory demand |
 
-## Reference
-Huang et al., *Densely Connected Convolutional Networks* (2017).
+## DenseNet versus ResNet
+
+ResNet typically combines a transformed feature tensor with the shortcut using element-wise addition. DenseNet concatenates feature maps along the channel axis. Addition keeps channel width fixed when shapes match; concatenation increases channel width as layers are added. Dense connectivity promotes explicit feature reuse, but can require substantial memory because earlier feature maps remain available.
+
+**Repository note:** The current folder contains a family-level `model.py` and no named variant subfolders. DenseNet121/169/201 are standard family variants for reference, not evidence of separate implementations in this repository.
