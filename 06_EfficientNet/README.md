@@ -29,7 +29,7 @@ $ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition 
 
 ## 4. Loss functions
 
-For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy, or a weighted combination L=λL_CE+(1−λ)L_Dice$. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
+For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy$, or a weighted combination $L=λL_CE+(1−λ)L_Dice$. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
 
 ## 5. Training recipe
 
