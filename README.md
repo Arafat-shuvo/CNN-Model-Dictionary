@@ -128,6 +128,63 @@ The exact files may differ depending on the architecture.
 
 ---
 
+## Architecture Comparison Table
+
+The table below provides a high-level comparison of the architectures in this repository. It focuses on their design principles and typical trade-offs rather than claiming benchmark results. Actual performance depends on the dataset, implementation, input resolution, training protocol, and hardware.
+
+| Family | Architecture | Core design | Main advantage | Main trade-off | Typical use |
+|---|---|---|---|---|---|
+| Basic CNN | LeNet-5 | Compact convolution and pooling stages | Simple and easy to understand | Limited representational capacity for complex images | Digit recognition and CNN fundamentals |
+| Basic CNN | AlexNet | Deep CNN with ReLU, pooling, and regularization | Landmark large-scale image-classification design | Large parameter count compared with newer efficient models | Image classification and historical study |
+| Basic CNN | ZFNet | AlexNet-style network with tuned filters and strides | Improved feature-map resolution and interpretability | Retains many limitations of early CNN designs | CNN visualization and classification study |
+| VGG | VGG11 | Repeated 3×3 convolutions with a comparatively shallow configuration | Straightforward architecture | Dense parameter usage, especially in classifier layers | Baseline classification and feature extraction |
+| VGG | VGG16 | Deeper stack of small 3×3 convolutions | Strong, systematic feature hierarchy | High memory and computation cost | Classification and transfer learning |
+| VGG | VGG19 | Deeper VGG configuration | Additional representational depth | More computation without guaranteed improvement | Feature extraction and architecture comparison |
+| Residual | ResNet18 | Basic residual blocks | Lightweight residual baseline | Less representational depth than larger variants | Classification and compact feature backbones |
+| Residual | ResNet34 | Deeper basic residual blocks | More depth while retaining a simple block design | Higher compute than ResNet18 | General-purpose classification |
+| Residual | ResNet50 | Bottleneck residual blocks | Good depth/capacity balance | More complex and computationally demanding than ResNet18/34 | Classification and transfer learning |
+| Residual | ResNet101 | Deeper bottleneck residual network | High representational capacity | Higher training and inference cost | Large-scale recognition and feature extraction |
+| Multi-branch | Inception | Parallel convolution branches with multi-scale feature processing | Captures features at multiple receptive-field scales | More complex branch structure and implementation | Image classification and multi-scale features |
+| Dense connectivity | DenseNet | Each layer receives features from preceding layers | Feature reuse and strong gradient flow | Feature concatenation can increase memory use | Classification and dense prediction backbones |
+| Efficient CNN | EfficientNet | Compound scaling of depth, width, and input resolution | Systematic accuracy/efficiency scaling | Scaling and resolution choices need careful configuration | Classification under compute constraints |
+| Efficient CNN | MobileNet | Depthwise-separable convolution | Low parameter and computation footprint | Accuracy can be sensitive to model width and input resolution | Mobile and edge inference |
+| Grouped convolution | ResNeXt | Split-transform-merge with grouped convolutions (cardinality) | Expands transformation diversity efficiently | Grouped operations may be hardware-dependent | High-capacity visual recognition |
+| Modern CNN | ConvNeXt | Modernized convolutional stages inspired by contemporary design practices | Strong CNN baseline with updated design choices | Larger configurations may be costly | Modern classification and backbone research |
+| Efficient CNN | ShuffleNet | Pointwise group convolution and channel shuffle | Efficient channel mixing for small devices | Compact models may have limited capacity | Mobile and embedded vision |
+| Segmentation | FCN | Fully convolutional prediction with upsampling | Foundational end-to-end dense prediction approach | Coarse localization may limit boundary precision | Semantic segmentation baselines |
+| Segmentation | U-Net | Encoder-decoder with skip connections | Combines context with spatial detail | Memory use can grow with image size and channel width | Biomedical and general image segmentation |
+| Segmentation | U-Net++ | Nested and redesigned skip pathways | Richer multi-scale feature fusion | More complex and potentially heavier than U-Net | Fine-grained segmentation research |
+| Segmentation | Attention U-Net | Attention gates on skip connections | Can emphasize task-relevant spatial features | Additional modules do not guarantee better results | Medical image segmentation |
+| Segmentation | ResUNet | Residual blocks within an encoder-decoder | Residual learning with multi-scale localization | More design choices than a plain U-Net | Segmentation of complex structures |
+| Segmentation | DeepLabV3 | Atrous convolution and multi-scale context (ASPP) | Captures context at multiple effective receptive fields | Atrous operations and output-stride choices affect cost and detail | Natural-scene semantic segmentation |
+| Object detection | YOLO | One-stage, grid/dense prediction family | Designed for fast end-to-end detection | Speed/accuracy trade-offs vary substantially by version and size | Real-time object detection |
+| Object detection | SSD | One-stage detection over multiple feature scales | Multi-scale predictions in a single pass | Small-object performance can depend on feature-map resolution | Real-time detection and embedded applications |
+| Object detection | Faster R-CNN | Two-stage detector with a region proposal network | Strong region-based localization framework | Typically more complex and slower than lightweight one-stage detectors | Accuracy-focused object detection |
+| Medical imaging | 2D U-Net | U-Net applied to individual image slices | Lower memory requirement than full-volume 3D processing | May lose through-plane spatial context | Slice-based CT/MRI segmentation |
+| Medical imaging | 3D U-Net | 3D convolutions over volumetric patches | Learns volumetric context | High GPU memory and compute requirements | 3D medical volume segmentation |
+| Medical imaging | V-Net | 3D residual encoder-decoder with volumetric convolutions | Designed for volumetric segmentation | 3D computation can be expensive | Volumetric medical image segmentation |
+| Medical imaging | DenseUNet | Dense connectivity integrated into U-Net-style segmentation | Reuses features across layers and scales | Concatenation may increase memory consumption | Medical image segmentation |
+| Medical imaging | nnU-Net | Self-configuring segmentation pipeline and training framework | Adapts preprocessing, configuration, and training to the dataset | It is a framework/pipeline, not just one fixed network architecture | Strong biomedical segmentation baselines |
+
+### Quick selection guide
+
+| Requirement | Architectures to consider | Why |
+|---|---|---|
+| Learn CNN fundamentals | LeNet-5, AlexNet, VGG | Clear progression from basic to deeper convolutional designs |
+| Establish a general classification baseline | ResNet18, ResNet50, ConvNeXt | Widely useful residual and modern CNN design families |
+| Explore feature reuse | DenseNet, DenseUNet | Dense connectivity encourages reuse of intermediate features |
+| Target mobile or edge devices | MobileNet, ShuffleNet, EfficientNet | Designed with computational efficiency in mind |
+| Study multi-scale feature extraction | Inception, DeepLabV3, SSD | Use parallel branches, atrous context, or multi-scale prediction |
+| Build a semantic segmentation baseline | FCN, U-Net, DeepLabV3 | Foundational dense-prediction approaches with different design goals |
+| Study U-Net variants | U-Net++, Attention U-Net, ResUNet | Explore nested fusion, attention gates, and residual learning |
+| Detect objects in images | YOLO, SSD, Faster R-CNN | Compare one-stage and two-stage detection approaches |
+| Segment medical volumes | 3D U-Net, V-Net, nnU-Net | Designed or configured for volumetric biomedical data |
+| Work with limited GPU memory | 2D U-Net, ResNet18, MobileNet | 2D or compact configurations can reduce resource requirements; validate for the task |
+
+**Important:** This is a qualitative architecture guide, not a leaderboard. Do not infer that one model is universally more accurate or faster than another from this table. For a fair empirical comparison, use the same dataset split, preprocessing, input size, training budget, evaluation metrics, and hardware, and report parameter count, FLOPs, latency, and memory where relevant.
+
+---
+
 ## Getting Started
 
 ### Requirements
