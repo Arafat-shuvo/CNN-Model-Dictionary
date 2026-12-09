@@ -8,27 +8,27 @@
 ## 2. Architecture
 101-layer residual backbone with bottleneck stages [3,4,23,3]; each block uses 1×1 reduction, 3×3 convolution, 1×1 expansion.
 
-A CNN input is usually a tensor X ∈ R^(N×C×H×W). Convolutions learn local filters, nonlinearities increase representational power, and downsampling changes spatial resolution. The final head depends on the task: global pooling plus a dense layer for classification, or per-pixel logits for segmentation.
+A CNN input is usually a tensor $X ∈ R^(N×C×H×W)$. Convolutions learn local filters, nonlinearities increase representational power, and downsampling changes spatial resolution. The final head depends on the task: global pooling plus a dense layer for classification, or per-pixel logits for segmentation.
 
 ## 3. Mathematical foundations
 
 ### 2-D convolution
 ~~~text
-Y[i,j,o] = b[o] + Σ_c Σ_u Σ_v K[u,v,c,o] X[iS+u−P,jS+v−P,c]
-H_out = floor((H+2P−K_h)/S)+1
-W_out = floor((W+2P−K_w)/S)+1
+$Y[i,j,o] = b[o] + Σ_c Σ_u Σ_v K[u,v,c,o] X[iS+u−P,jS+v−P,c]$
+$H_out = floor((H+2P−K_h)/S)+1$
+$W_out = floor((W+2P−K_w)/S)+1$
 ~~~
 Here S is stride, P padding, K kernel size, c input channel and o output channel. Deep-learning libraries generally implement cross-correlation (the kernel is not flipped).
 
 ### Architecture-specific equation
 ~~~text
-F(x)=W3*σ(W2*σ(W1*x)); y=F(x)+x, or F(x)+W_sx when shapes differ.
+$F(x)=W3*σ(W2*σ(W1*x))$; $y=F(x)+x, or F(x)+W_sx when shapes differ.$
 ~~~
 
 ### Classification objective
 ~~~text
-p_k = exp(z_k)/Σ_j exp(z_j)
-L_CE = −(1/N)Σ_nΣ_k y[n,k] log(p[n,k])
+$p_k = exp(z_k)/Σ_j exp(z_j)$
+$L_CE = −(1/N)Σ_nΣ_k y[n,k] log(p[n,k])$
 ~~~
 For segmentation, compute the objective over pixels. Dice, IoU, focal or class-weighted cross-entropy can help with imbalance; state the exact formula and reduction used.
 
