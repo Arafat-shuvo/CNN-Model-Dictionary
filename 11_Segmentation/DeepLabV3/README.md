@@ -11,21 +11,21 @@ DeepLabV3 uses atrous (dilated) convolution and Atrous Spatial Pyramid Pooling (
 
 Backbone feature map passes through parallel ASPP branches with different dilation rates, often including 1×1 convolution and image-level pooling; logits are upsampled to input size.
 
-Input is usually X∈R^(B×C×H×W). Convolutional feature maps encode local appearance; downsampling increases receptive field but can lose precise localization. Dense prediction therefore combines semantic context with spatial detail.
+Input is usually $X∈R^(B×C×H×W)$. Convolutional feature maps encode local appearance; downsampling increases receptive field but can lose precise localization. Dense prediction therefore combines semantic context with spatial detail.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution
 
-Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]. Output size=floor((N+2P−D(K−1)−1)/S+1).
+$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output $size=floor((N+2P−D(K−1)−1)/S+1).$
 
 ### 3.2 Model-specific mathematics
 
-Dilated convolution samples kernel positions with spacing r: y[i,j]=Σ_(u,v)w[u,v]x[i+ru,j+rv]. Effective kernel size K_eff=K+(K−1)(r−1). ASPP concatenates branch features to combine receptive fields.
+Dilated convolution samples kernel positions with spacing r: $y[i,j]=Σ_(u,v)w[u,v]x[i+ru,j+rv]$. Effective kernel size $K_eff=K+(K−1)(r−1)$. ASPP concatenates branch features to combine receptive fields.
 
 ### 3.3 Output probabilities and objective
 
-For pixel/class probabilities, softmax p_c=e^(z_c)/Σ_k e^(z_k). Binary probability uses sigmoid σ(z)=1/(1+e^(−z)). Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid σ(z)=1/(1+e^(−z)). Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
 
 ## 4. Training workflow
 
