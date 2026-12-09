@@ -185,6 +185,109 @@ The table below provides a high-level comparison of the architectures in this re
 
 ---
 
+## PyTorch Implementations
+
+The repository now includes PyTorch model code for the architecture catalogue.
+
+### Code organization
+
+| File | Purpose |
+|---|---|
+| `cnn_models.py` | Central model definitions and TorchVision model factories |
+| `<model-folder>/model.py` | Small folder-level entry point for that architecture |
+| `training.py` | Reusable classification, segmentation and TorchVision detection training loops |
+| `metrics.py` | Classification accuracy, multiclass Dice and IoU metrics |
+
+Run commands from the repository root so the folder-level `model.py` files can import `cnn_models.py`.
+
+### Install and test a model
+
+```bash
+pip install -r requirements.txt
+python cnn_models.py
+```
+
+Example — LeNet-5:
+
+```python
+import torch
+from cnn_models import LeNet5
+
+model = LeNet5(in_channels=1, num_classes=10)
+images = torch.randn(8, 1, 32, 32)
+logits = model(images)
+print(logits.shape)  # [8, 10]
+```
+
+Example — ResNet-50:
+
+```python
+from cnn_models import resnet50
+
+model = resnet50(num_classes=5, weights=None)
+```
+
+Example — U-Net for multi-class segmentation:
+
+```python
+import torch
+from cnn_models import UNet
+
+model = UNet(in_channels=4, num_classes=4, base_channels=32)
+images = torch.randn(2, 4, 256, 256)
+pixel_logits = model(images)  # [2, 4, 256, 256]
+```
+
+Example — 3D U-Net:
+
+```python
+import torch
+from cnn_models import UNet3D
+
+model = UNet3D(in_channels=4, num_classes=4, base_channels=8)
+volumes = torch.randn(1, 4, 32, 128, 128)
+voxel_logits = model(volumes)  # [1, 4, 32, 128, 128]
+```
+
+### Training examples
+
+Create your own `Dataset` and `DataLoader` for the dataset and annotation format. Then use the shared training functions:
+
+```python
+import torch
+from torch.utils.data import DataLoader
+from cnn_models import resnet18
+from training import train_classifier
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+model = resnet18(num_classes=5)
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
+
+# train_loader must yield (images, integer_class_labels).
+history = train_classifier(
+    model=model,
+    train_loader=train_loader,
+    val_loader=val_loader,
+    optimizer=optimizer,
+    device=device,
+    epochs=20,
+)
+```
+
+For segmentation, use `train_segmenter(...)`; for TorchVision detectors, use `train_torchvision_detector(...)`. The expected batch formats are documented in `training.py`.
+
+### Architecture-specific notes
+
+- **TorchVision backbones:** Inception, DenseNet, EfficientNet, MobileNet, ResNeXt, ConvNeXt, ShuffleNet, ResNet, DeepLabV3, FCN, SSD and Faster R-CNN use official TorchVision implementations/factories where applicable. Set `weights=None` for random initialization; choose a compatible TorchVision weights enum when using pretrained weights.
+- **YOLO:** YOLO is a family of model generations, not a single fixed network. The optional `yolo_model()` loader uses the Ultralytics PyTorch package. Install it separately with `pip install ultralytics` and specify the exact checkpoint/version used in an experiment.
+- **nnU-Net:** `NNUNetBaseline` is a configurable U-Net baseline for experimentation. It is **not** the complete self-configuring nnU-Net framework. For a true nnU-Net pipeline, use the official nnU-Net project and follow its dataset/planning workflow.
+- **Medical volumes:** 3D U-Net and V-Net expect tensors shaped `[batch, channels, depth, height, width]`. Their dimensions should be divisible by the number of downsampling stages; 3D models can require substantial GPU memory.
+- **Detection:** TorchVision detectors receive a list of images, each shaped `[C,H,W]`. During training, provide a matching list of target dictionaries containing `boxes` (float `[N,4]` in `xyxy` format) and `labels` (int64 `[N]`). Detection models return loss dictionaries in training mode and prediction dictionaries in evaluation mode.
+
+The included code is reference implementation code, not a claim of benchmark superiority. Validate tensor shapes, dataset conventions, preprocessing, loss definitions and evaluation metrics for each experiment. Pretrained checkpoints may need to be downloaded separately. Medical models are research tools and are not validated for clinical use.
+
+---
+
 ## Getting Started
 
 ### Requirements
