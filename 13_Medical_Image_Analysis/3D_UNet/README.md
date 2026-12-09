@@ -11,21 +11,21 @@
 
 3D convolutional encoder with pooling, a 3D decoder with upsampling and skip concatenation, and a voxel-wise output head. Training often uses 3D patches because full scans may exceed GPU memory.
 
-Medical image inputs may be 2D images X∈R^(C×H×W) or 3D volumes X∈R^(C×D×H×W). C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution
 
-2D: Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]. 3D: Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]. Padding/stride determine output shape.
+2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
 
 ### 3.2 Model-specific mathematics
 
-3D convolution: Y[k,d,h,w]=Σ_(c,u,v,t)W[k,c,t,u,v]X[c,d+t,h+u,w+v]. Voxel-wise Dice=2Σ_vox p_vox y_vox/(Σp+Σy+ε). Patch sampling can address memory and foreground imbalance.
+3D convolution: $Y[k,d,h,w]=Σ_(c,u,v,t)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Voxel-wise $Dice=2Σ_vox p_vox y_vox/(Σp+Σy+ε)$. Patch sampling can address memory and foreground imbalance.
 
 ### 3.3 Segmentation objective
 
-Soft Dice loss: L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε). Cross-entropy: L_CE=−Σ_iΣ_c y_ic log(p_ic). A combined objective is L=λL_CE+(1−λ)L_Dice. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
 
 ## 4. Data preparation
 
