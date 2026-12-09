@@ -27,7 +27,7 @@ Bottleneck $F(x)=W_3×1 * σ(W_2×3 * σ(W_1×1*x))$. Output $y=F(x)+x$; project
 
 ### 3.3 Activation and normalization
 
-$ReLU(x)=max(0,x)$. Batch normalization: x̂=(x−μ_B)/sqrt(σ²_B+ε), then $y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
+$ReLU(x)=max(0,x)$. Batch normalization: $x̂=(x−μ_B)/sqrt(σ²_B+ε), then y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
 
 ## 4. Training objective
 
