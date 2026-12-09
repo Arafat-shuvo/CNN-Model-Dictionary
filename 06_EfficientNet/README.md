@@ -11,25 +11,25 @@ EfficientNet scales network depth, width and input resolution together using com
 
 A mobile inverted bottleneck (MBConv) backbone with depthwise convolution, squeeze-and-excitation and skip connections where shapes permit. B0 is the baseline; B1–B7 apply compound scaling.
 
-The input image tensor is X∈R^(B×C×H×W). Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+The input image tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution operator
 
-Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]. Output size: floor((N+2P−D(K−1)−1)/S+1).
+$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
 
 ### 3.2 Model-specific mathematics
 
-Compound scaling: depth d=α^φ, width w=β^φ, resolution r=γ^φ, subject to α·β²·γ²≈2 and α,β,γ≥1. MBConv expands channels, applies depthwise convolution, projects back, and may use SE channel gates.
+Compound scaling: depth $d=α^φ, width w=β^φ, resolution r=γ^φ, subject to α·β²·γ²≈2 and α,β,γ≥1$. MBConv expands channels, applies depthwise convolution, projects back, and may use SE channel gates.
 
 ### 3.3 Feature aggregation and nonlinearities
 
-ReLU(x)=max(0,x); GELU(x)=xΦ(x). Concatenation joins channels and addition combines aligned tensors elementwise. These operations are not interchangeable: concatenation increases channel count, while addition requires compatible shapes.
+$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. These operations are not interchangeable: concatenation increases channel count, while addition requires compatible shapes.
 
 ## 4. Loss functions
 
-For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy, or a weighted combination L=λL_CE+(1−λ)L_Dice. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
+For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy, or a weighted combination L=λL_CE+(1−λ)L_Dice$. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
 
 ## 5. Training recipe
 
