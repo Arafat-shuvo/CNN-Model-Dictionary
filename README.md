@@ -399,3 +399,12 @@ This project is distributed under the MIT License. See [LICENSE](LICENSE) for de
 ---
 
 **Maintainer:** [Arafat-shuvo](https://github.com/Arafat-shuvo)
+
+
+---
+
+## Learning Wiki
+
+A structured learning guide is available in the [Wiki documentation](docs/wiki/Home.md). It covers CNN fundamentals, architecture families, classification, segmentation, object detection, medical imaging, training, evaluation and terminology.
+
+**Start here:** [CNN Model Dictionary Wiki](docs/wiki/Home.md)
