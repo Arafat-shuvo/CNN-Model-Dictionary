@@ -11,27 +11,27 @@ An AlexNet-style CNN refined using visualization of intermediate feature maps an
 
 Five convolutional stages and three dense classifier layers, similar to AlexNet; uses smaller first-layer filters and stride to preserve more spatial detail.
 
-A CNN input is commonly X ∈ R^(B×C×H×W): batch, channels, height and width. Early layers learn edges/textures; deeper layers combine them into semantic patterns. Exact tensor sizes depend on padding, stride, dilation and pooling.
+A CNN input is commonly $X ∈ R^(B×C×H×W)$: batch, channels, height and width. Early layers learn edges/textures; deeper layers combine them into semantic patterns. Exact tensor sizes depend on padding, stride, dilation and pooling.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution
 
-Y[k,i,j] = b[k] + Σ(c,u,v) W[k,c,u,v] X[c, iS+uD−P, jS+vD−P].
+$Y[k,i,j] = b[k] + Σ(c,u,v) W[k,c,u,v] X[c, iS+uD−P, jS+vD−P].$
 
 Here W is a learnable kernel, b is bias, S stride, D dilation and P padding. Output size per axis is floor((N+2P−D(K−1)−1)/S+1).
 
 ### 3.2 Model-specific principle
 
-H_out=⌊(H+2P−K)/S⌋+1. Smaller early kernels/strides preserve spatial sampling. Feature visualization approximately maps activations back using unpooling, transposed convolution and rectification.
+$H_out=⌊(H+2P−K)/S⌋+1$. Smaller early kernels/strides preserve spatial sampling. Feature visualization approximately maps activations back using unpooling, transposed convolution and rectification.
 
 ### 3.3 Activation and normalization
 
-ReLU(x)=max(0,x). Batch normalization: x̂=(x−μ_B)/sqrt(σ²_B+ε), then y=γx̂+β. These operations introduce non-linearity and can stabilize optimization.
+ReLU(x)=max(0,x). Batch normalization: x̂=(x−μ_B)/$sqrt(σ²_B+ε)$, then $y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
 
 ## 4. Training objective
 
-For single-label classification, cross-entropy is L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c], where p=softmax(z). For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
+For single-label classification, cross-entropy is $L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c]$, where $p=$softmax(z)$$. For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
 
 ## 5. Training workflow
 
