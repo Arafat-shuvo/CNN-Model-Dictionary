@@ -1,13 +1,10 @@
-
 <div align="center">
 
-<img src="a79039df-3363-452f-a3f2-3ab8980d8b0d.webp" 
-     alt="CNN Model Dictionary Banner" 
+<img src="assets/a79039df-3363-452f-a3f2-3ab8980d8b0d.webp"
+     alt="CNN Model Dictionary Banner"
      width="100%">
 
 </div>
-
-
 
 
 # CNN Model Dictionary
