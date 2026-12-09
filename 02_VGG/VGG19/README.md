@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-A deeper VGG variant with 19 weight layers and the same small-kernel design principle.
+VGG19 is the deeper standard configuration in the VGG family, with 16 convolutional layers followed by three fully connected layers. It uses repeated 3×3 convolutions, ReLU activations and max-pooling stages. The design deliberately avoids many specialized modules: depth is increased while the basic operation remains consistent. This makes VGG19 useful for studying how a deeper hierarchy of local filters can learn increasingly abstract visual features.
+
+The motivation is to expand representational capacity without making each individual layer architecturally complicated. Stacking small filters allows nonlinear feature transformations at several levels and increases the effective receptive field. Early stages respond to edges and textures; intermediate stages combine these into motifs and parts; deeper stages encode category-level information. The trade-off is substantial computation and activation memory, especially at high input resolutions.
+
+**Comparison with related models.** VGG19 is deeper than VGG16 and VGG11, so it can learn richer representations but generally requires more compute and may not yield a proportional accuracy improvement. Compared with AlexNet, it uses a more uniform stack of small filters and considerably greater depth. Compared with ResNet50, VGG19 has no identity shortcuts; ResNet's residual paths support optimization of deep networks with a different parameter/computation profile. Compared with ConvNeXt, VGG19 represents an earlier plain-CNN design, while ConvNeXt modernizes convolutional blocks with larger depthwise kernels, LayerNorm and updated training practices.
+
+Use VGG19 as a historical reference, feature extractor or controlled depth comparison. It is often less attractive for deployment than MobileNet or EfficientNet because of its parameter count and memory cost. When comparing it with another backbone, hold preprocessing, pretrained-data policy, input size and fine-tuning strategy constant.
 
 ## 2. Architecture and data flow
 
