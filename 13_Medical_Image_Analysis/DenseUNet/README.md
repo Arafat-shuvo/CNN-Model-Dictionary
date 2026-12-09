@@ -1,65 +1,72 @@
 # Dense U-Net / DenseUNet
 
-> **Category:** Medical Image Analysis  
-> **Purpose:** Biomedical image segmentation and reproducible research
+> **Introduced:** 2018  
+> **Directory:** 13_Medical_Image_Analysis/DenseUNet
 
-## 1. Theory and motivation
-Combines U-Net encoder-decoder skip fusion with densely connected convolution blocks to encourage feature reuse at multiple resolutions; exact variants differ across papers.
+## 1. Motivation and core idea
 
-## 2. Architecture and workflow
-Combines U-Net encoder-decoder skip fusion with densely connected convolution blocks to encourage feature reuse at multiple resolutions; exact variants differ across papers.
+DenseUNet combines U-Net-style multi-scale encoder–decoder structure with dense connectivity to reuse features and improve gradient propagation.
 
-A medical image may be 2D (N,C,H,W) or volumetric (N,C,D,H,W). The network transforms image intensities into semantic feature maps and outputs pixel/voxel class logits. Preprocessing is part of the method: orientation, spacing, resampling, intensity normalization, cropping and label mapping must be documented.
+## 2. Architecture and data flow
+
+Dense blocks concatenate outputs of earlier layers; encoder transitions downsample; decoder upsamples and fuses corresponding encoder features. The precise DenseUNet design varies across papers and application domains.
+
+Medical image inputs may be 2D images X∈R^(C×H×W) or 3D volumes X∈R^(C×D×H×W). C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
 
 ## 3. Mathematical foundations
 
-### Convolution
-~~~text
-Y[i,j,o] = b[o] + Σ_cΣ_uΣ_v K[u,v,c,o]X[iS+u−P,jS+v−P,c]
-H_out = floor((H+2P−K_h)/S)+1
-W_out = floor((W+2P−K_w)/S)+1
-~~~
-For 3D convolution, include a depth coordinate and kernel dimension.
+### 3.1 Convolution
 
-### Model-specific formulation
-~~~text
-Dense layer x_l=H_l([x_0,...,x_(l−1)]). U-Net fusion at scale s: Z_s=[E_s,Up(D_(s+1))], where E_s is encoder feature and D is decoder feature.
-~~~
+2D: Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]. 3D: Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]. Padding/stride determine output shape.
 
-### Segmentation objective
-For class c, soft Dice is
-~~~text
-Dice_c = (2Σ_i p_ic g_ic + ε)/(Σ_i p_ic + Σ_i g_ic + ε)
-L_Dice = 1 − (1/C)Σ_c Dice_c
-L_total = λ_D L_Dice + λ_CE L_CE
-~~~
-where p is predicted probability, g is one-hot ground truth and ε stabilizes division. State whether background is included, how empty classes are handled, and whether reduction is per-image or global.
+### 3.2 Model-specific mathematics
 
-## 4. Why it is useful
-Dense feature reuse can improve gradient flow and feature richness; concatenation increases activation memory. Always specify which DenseUNet variant is implemented.
+Within a dense block, x_l=H_l([x_0,...,x_(l−1)]). With growth rate k, channel count increases by k per layer. Decoder fusion may use D_l=H([E_l,Up(D_(l+1))]); concatenation retains earlier features for later processing.
 
-## 5. Strengths and limitations
-- **Strength:** supports systematic biomedical segmentation and meaningful baseline comparisons.
-- **Limitations:** performance is sensitive to scanner/domain shift, annotation quality, class imbalance and data leakage.
-- **Clinical caution:** segmentation metrics do not by themselves establish clinical safety or utility.
+### 3.3 Segmentation objective
 
-## 6. Medical imaging implementation checklist
-1. Split by patient before creating slices, patches or augmented copies.
-2. Preserve and verify image orientation, voxel spacing and affine metadata.
-3. Resample images and labels consistently; use nearest-neighbor interpolation for categorical masks.
-4. Fit normalization statistics on training data only.
-5. Track patch sampling and foreground oversampling.
-6. Save label definitions, preprocessing configuration, random seed and checkpoint.
-7. Evaluate per patient and per class; include physical-space metrics where relevant.
+Soft Dice loss: L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε). Cross-entropy: L_CE=−Σ_iΣ_c y_ic log(p_ic). A combined objective is L=λL_CE+(1−λ)L_Dice. State whether Dice is computed per class, per sample or globally; these choices produce different results.
 
-## 7. Evaluation protocol
-Report Dice, IoU, sensitivity, specificity and per-class performance. For boundary-sensitive applications add HD95 or surface Dice. Use patient-level cross-validation where sample size permits; report mean ± standard deviation and confidence intervals when feasible. Keep the test set untouched during model selection.
+## 4. Data preparation
 
-## 8. Reference
-DenseNet: Huang et al., Densely Connected Convolutional Networks, CVPR 2017; U-Net: Ronneberger et al., MICCAI 2015.
+1. Split by patient before extracting slices, patches or augmentations.
+2. Verify modality order, image-mask alignment, voxel spacing and label mapping.
+3. Fit intensity normalization on training data only; document clipping, resampling and orientation handling.
+4. Use training-only augmentation; preserve valid label values with nearest-neighbor mask interpolation.
+5. Document patch sampling and foreground/background sampling ratios.
 
-## 9. Research notes
-This page describes the central concept, not every published variant. Cite the exact paper/version used and inspect the local implementation before claiming reproduction. Include ablations for the central component and compare with a strong, well-tuned U-Net baseline.
+## 5. Training and validation
 
----
-*Theory guide for study and reproducible experiments. This documentation does not imply that the model implementation has been tested or clinically validated.*
+Record optimizer, learning rate, scheduler, batch size, patch size, epochs, loss weights, seed and checkpoint-selection rule. Monitor per-class metrics and inspect empty/small target cases. Never select the final model using test performance.
+
+## 6. Strengths and limitations
+
+Feature reuse and multi-scale skip fusion can help medical segmentation; channel growth increases memory and different papers use different DenseUNet variants, so cite the exact design.
+
+## 7. Evaluation
+
+Report per-class Dice and IoU, sensitivity, specificity, precision and HD95/Hausdorff distance where appropriate. State aggregation level (slice, volume, patient) and handling of absent classes. Include external validation when possible.
+
+## 8. PyTorch implementation checklist
+
+Use Conv2d/Conv3d consistently with the intended dimensionality. Assert input/output shapes and label ranges. Test a tiny batch, overfit a few samples as a debugging check, and verify inverse resampling maps predictions back to original image geometry. Keep preprocessing metadata with each prediction.
+
+## 9. Clinical and research considerations
+
+Check scanner/site domain shift, subgroup performance, calibration and failure cases. Avoid leakage from multiple scans of the same patient. These models are research tools, not autonomous diagnostic systems; clinical deployment requires independent validation and qualified oversight.
+
+## 10. Primary reference
+
+Li et al., H-DenseUNet: Hybrid Densely Connected UNet for Liver and Tumor Segmentation from CT Volumes (2018): https://arxiv.org/abs/1709.07330
+
+## 11. Suggested implementation files
+
+- model.py — architecture
+- preprocessing.py — spacing/intensity pipeline
+- dataset.py — patient-level data loader
+- losses.py — segmentation objectives
+- train.py — training
+- evaluate.py — metrics and export
+- config.yaml — complete experiment configuration
+
+> **Status:** This README explains the method and mathematics; it does not claim implementation code, trained weights or clinical validation are included.
