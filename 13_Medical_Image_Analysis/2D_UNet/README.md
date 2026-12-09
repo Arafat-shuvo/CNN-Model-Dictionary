@@ -1,72 +1,63 @@
-# 2D U-Net for Medical Images
+# 2D U-Net for Medical Image Segmentation
 
-> **Introduced:** 2015  
-> **Directory:** 13_Medical_Image_Analysis/2D_UNet
+2D U-Net applies the U-shaped encoder–decoder design to individual medical image slices. It learns in-plane anatomical features and combines deep context with fine localization through skip connections.
 
-## 1. Motivation and core idea
+## Architecture diagram
 
-2D U-Net processes individual slices or 2D images and predicts a segmentation mask. It is a practical baseline when 3D memory is limited or slice-wise labels are available.
+```mermaid
+flowchart TD
+ I["2D slice: H×W×modalities"] --> E1["Encoder block: 2×(3×3 Conv + Norm + ReLU), 64"]
+ E1 --> P1["2×2 Pool"]
+ P1 --> E2["Encoder block, 128"]
+ E2 --> P2["2×2 Pool"]
+ P2 --> E3["Encoder block, 256"]
+ E3 --> P3["2×2 Pool"]
+ P3 --> E4["Encoder block, 512"]
+ E4 --> P4["2×2 Pool"]
+ P4 --> B["Bottleneck block, 1024"]
+ B --> U4["2×2 up-convolution"]
+ E4 --> S4["Concatenate skip"]
+ U4 --> S4
+ S4 --> D4["Decoder block, 512"]
+ D4 --> U3["Upsample"]
+ E3 --> S3["Concatenate skip"]
+ U3 --> S3
+ S3 --> D3["Decoder block, 256"]
+ D3 --> U2["Upsample"]
+ E2 --> S2["Concatenate skip"]
+ U2 --> S2
+ S2 --> D2["Decoder block, 128"]
+ D2 --> U1["Upsample"]
+ E1 --> S1["Concatenate skip"]
+ U1 --> S1
+ S1 --> D1["Decoder block, 64"]
+ D1 --> OUT["1×1 Conv: class logits per pixel"]
+```
 
-## 2. Architecture and data flow
+## Input representation
 
-A 2D encoder downsamples in-plane dimensions; decoder upsamples and concatenates same-resolution encoder features. Input channels may represent modalities (e.g., MRI sequences) or adjacent slices; output channels represent tissue/tumor classes.
+The input tensor is usually `[batch, channels, height, width]`. For a single-modality scan, channels may be one. Multi-modal MRI can stack modalities such as T1, T1ce, T2, and FLAIR as input channels, provided the modality order and preprocessing are consistent.
 
-Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+## Encoder
 
-## 3. Mathematical foundations
+Each block applies two 2D convolutions, commonly 3×3, with normalization and ReLU. The first stages learn edges, tissue boundaries, and local texture. Deeper stages combine these into anatomical structures. Pooling halves height and width, while channel count increases to preserve representational capacity.
 
-### 3.1 Convolution
+## Bottleneck
 
-2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
+The bottleneck operates at the smallest in-plane resolution. Its receptive field covers a larger portion of the slice, helping the network distinguish structures using context rather than isolated pixels.
 
-### 3.2 Model-specific mathematics
+## Decoder and skip connections
 
-For pixel i, $Dice=2Σ_i p_i y_i/(Σ_i p_i+Σ_i y_i+ε)$. For multi-class soft Dice, compute per class and average. A 2D convolution has kernel K×K over channels and does not directly aggregate through-plane context unless neighboring slices are stacked as channels.
+The decoder upsamples the feature map and concatenates it with the encoder feature map from the same resolution. The skip carries precise boundaries and small structures that may have been lost during pooling. Convolution blocks fuse the shallow localization signal with deep semantic context.
 
-### 3.3 Segmentation objective
+## Output
 
-Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+A 1×1 convolution maps decoder channels to the required classes. Binary segmentation may use one logit channel with sigmoid; multi-class segmentation generally uses one channel per class and softmax across channels. Training commonly uses Dice, cross-entropy, or a combination to address class imbalance.
 
-## 4. Data preparation
+## 2D limitation
 
-1. Split by patient before extracting slices, patches or augmentations.
-2. Verify modality order, image-mask alignment, voxel spacing and label mapping.
-3. Fit intensity normalization on training data only; document clipping, resampling and orientation handling.
-4. Use training-only augmentation; preserve valid label values with nearest-neighbor mask interpolation.
-5. Document patch sampling and foreground/background sampling ratios.
+Each slice is processed independently unless adjacent slices are deliberately stacked or another context mechanism is added. The model therefore does not inherently learn continuity through the volume axis. Patient-level data splitting is essential to prevent slices from the same patient leaking across train and test sets.
 
-## 5. Training and validation
+## Implementation note
 
-Record optimizer, learning rate, scheduler, batch size, patch size, epochs, loss weights, seed and checkpoint-selection rule. Monitor per-class metrics and inspect empty/small target cases. Never select the final model using test performance.
-
-## 6. Strengths and limitations
-
-Memory-efficient and easy to train with large slice batches; independent-slice processing can create discontinuities between adjacent slices and misses full volumetric context.
-
-## 7. Evaluation
-
-Report per-class Dice and IoU, sensitivity, specificity, precision and HD95/Hausdorff distance where appropriate. State aggregation level (slice, volume, patient) and handling of absent classes. Include external validation when possible.
-
-## 8. PyTorch implementation checklist
-
-Use Conv2d/Conv3d consistently with the intended dimensionality. Assert input/output shapes and label ranges. Test a tiny batch, overfit a few samples as a debugging check, and verify inverse resampling maps predictions back to original image geometry. Keep preprocessing metadata with each prediction.
-
-## 9. Clinical and research considerations
-
-Check scanner/site domain shift, subgroup performance, calibration and failure cases. Avoid leakage from multiple scans of the same patient. These models are research tools, not autonomous diagnostic systems; clinical deployment requires independent validation and qualified oversight.
-
-## 10. Primary reference
-
-Ronneberger et al., U-Net (2015): https://arxiv.org/abs/1505.04597
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- preprocessing.py — spacing/intensity pipeline
-- dataset.py — patient-level data loader
-- losses.py — segmentation objectives
-- train.py — training
-- evaluate.py — metrics and export
-- config.yaml — complete experiment configuration
-
-> **Status:** This README explains the method and mathematics; it does not claim implementation code, trained weights or clinical validation are included.
+Channel schedule, number of pooling stages, normalization, and input modalities depend on the implementation. This is the common 2D U-Net pattern, not a claim about the exact code configuration.

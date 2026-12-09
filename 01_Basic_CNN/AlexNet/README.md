@@ -1,82 +1,58 @@
-# AlexNet
+# AlexNet — Complete Architecture
 
-> **Introduced:** 2012  
-> **Folder:** 01_Basic_CNN/AlexNet
+AlexNet is a deep CNN for large-scale image classification. It uses a convolutional feature extractor followed by a large fully connected classifier. Its original ImageNet design popularized ReLU, dropout, data augmentation, and GPU-trained deep CNNs.
 
-## 1. Overview and motivation
+## Architecture diagram
 
-AlexNet is a landmark convolutional neural network introduced for large-scale image classification and made deep CNNs practical for computer vision. Its major contribution was not simply increasing depth: it demonstrated that a carefully engineered convolutional pipeline, trained on a large dataset with GPU acceleration, could learn useful visual representations directly from pixels. The model combines convolution, nonlinear activation, spatial downsampling and a dense classification head. Its original design also used ReLU activations, dropout, data augmentation and overlapping max-pooling to improve optimization and reduce overfitting.
+```mermaid
+flowchart TD
+ A["Input image: 227×227×3 (common paper convention)"] --> C1["Conv1: 96 filters, 11×11, stride 4"]
+ C1 --> R1["ReLU"]
+ R1 --> P1["LRN + MaxPool 3×3, stride 2"]
+ P1 --> C2["Conv2: 256 filters, 5×5"]
+ C2 --> R2["ReLU"]
+ R2 --> P2["LRN + MaxPool 3×3, stride 2"]
+ P2 --> C3["Conv3: 384 filters, 3×3"]
+ C3 --> R3["ReLU"]
+ R3 --> C4["Conv4: 384 filters, 3×3"]
+ C4 --> R4["ReLU"]
+ R4 --> C5["Conv5: 256 filters, 3×3"]
+ C5 --> R5["ReLU"]
+ R5 --> P5["MaxPool 3×3, stride 2"]
+ P5 --> F["Flatten"]
+ F --> FC1["FC: 4096 + ReLU + Dropout"]
+ FC1 --> FC2["FC: 4096 + ReLU + Dropout"]
+ FC2 --> OUT["FC: 1000 class logits"]
+```
 
-The motivation behind AlexNet was to overcome the limitations of hand-crafted visual features and shallow classifiers. Instead of manually designing edge, texture or shape descriptors, the network learns a hierarchy: early filters respond to simple patterns, intermediate layers combine them into motifs and object parts, and deeper layers represent more semantic structures. This hierarchical feature learning became a foundation for later CNN architectures.
+## Layer-by-layer explanation
 
-**Comparison with related models.** Compared with LeNet-5, AlexNet is substantially deeper and wider, was designed for much larger and more varied images, and uses ReLU and dropout to support large-scale training. LeNet-5 is a compact historical network suited to small grayscale digit images; AlexNet targets complex natural-image recognition. Compared with ZFNet, AlexNet is the baseline architecture that ZFNet refined: ZFNet adjusted early filter sizes and strides after visualizing learned features, improving the preservation of spatial information. Compared with VGG, AlexNet is shallower and uses larger early filters and a less uniform design, while VGG relies on repeated small 3×3 convolutions for a more systematic depth increase.
+**Input and first convolution.** The original network processes a colour image at approximately 227×227 (the paper's crop convention; common implementations use 224×224 with adjusted stem details). Conv1 uses 96 large 11×11 filters with stride 4. This quickly extracts broad colour and edge patterns while reducing spatial resolution.
 
-AlexNet remains valuable for learning CNN history, understanding the effect of ReLU/dropout and establishing a reproducible baseline. It is usually not the first choice for a modern deployment because its dense layers contain many parameters and newer architectures generally provide better accuracy, efficiency or scalability.
+**ReLU and first pooling.** ReLU replaces negative activations with zero, allowing efficient non-linear feature learning. Local response normalization (LRN) was used in the original network after selected layers; it normalizes a response relative to nearby channels. A 3×3 max-pool with stride 2 reduces feature-map size.
 
-## 2. Architecture and data flow
+**Second convolution.** Conv2 uses 256 filters of size 5×5. The original implementation split channel connections across two GPUs; conceptually it learns richer combinations of the first-layer features. ReLU, LRN, and max-pooling follow.
 
-Five convolutional layers followed by three fully connected layers; overlapping max-pooling, ReLU after most layers, dropout in dense layers. Original input 227×227 RGB; final classifier has 1000 classes.
+**Third, fourth, and fifth convolutions.** Conv3 and Conv4 use 3×3 filters with 384 channels, while Conv5 uses 3×3 filters with 256 channels. These smaller kernels build increasingly complex patterns from earlier features. ReLU follows each convolution; the final convolutional stage is followed by max-pooling.
 
-A CNN input is commonly $X ∈ R^(B×C×H×W)$: batch, channels, height and width. Early layers learn edges/textures; deeper layers combine them into semantic patterns. Exact tensor sizes depend on padding, stride, dilation and pooling.
+**Fully connected classifier.** The final feature tensor is flattened. Two dense layers with 4096 units each combine the spatial features. Dropout randomly disables a fraction of units during training to reduce co-adaptation and overfitting. The final dense layer produces one score per class (1000 for ImageNet).
 
-## 3. Mathematical foundations
+## Data flow
 
-### 3.1 Convolution
+Image → large-stride stem → progressively deeper 5×5/3×3 convolutions → spatial pooling → flatten → two large dense layers → class logits.
 
-$Y[k,i,j] = b[k] + Σ(c,u,v) W[k,c,u,v] X[c, iS+uD−P, jS+vD−P].$
+## Architectural reasoning
 
-Here W is a learnable kernel, b is bias, S stride, D dilation and P padding. Output size per axis is floor((N+2P−D(K−1)−1)/S+1).
+The large first filter and stride reduce image size quickly. Later 3×3 filters learn more detailed combinations. Pooling reduces spatial dimensions; fully connected layers aggregate the final representation globally. The dense classifier is parameter-heavy, which is one reason later architectures often replace it with global average pooling.
 
-### 3.2 Model-specific principle
+## Key details
 
-ReLU: $f(x)=max(0,x)$. Cross-entropy: $L=−Σ_c y_c log softmax(z)_c$. Dropout: $h̃=m⊙h/(1−p), m_i~Bernoulli(1−p)$. Convolution shares kernels across spatial positions.
+- ReLU is used throughout the hidden network.
+- Original AlexNet uses LRN after the first and second convolution stages.
+- Dropout is applied to the large fully connected layers during training.
+- Original training used image augmentation and GPU parallelism.
+- Input crop size and exact feature-map dimensions vary among implementations.
 
-### 3.3 Activation and normalization
+## Implementation note
 
-$ReLU(x)=max(0,x)$. Batch normalization: $x̂=(x−μ_B)/sqrt(σ²_B+ε), then y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
-
-## 4. Training objective
-
-For single-label classification, cross-entropy is $L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c]$, where $p=softmax(z)$. For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
-
-## 5. Training workflow
-
-1. Split data at the correct independent unit (patient/person/video/site when applicable).
-2. Apply consistent resizing/cropping; calculate normalization statistics on training data only.
-3. Initialize from scratch or document the pretrained checkpoint.
-4. Record optimizer, learning rate, batch size, scheduler, epochs and random seed.
-5. Monitor validation metrics and avoid tuning against the test set.
-6. Evaluate on a held-out test set; report repeated-seed variation where feasible.
-
-## 6. Strengths and limitations
-
-Historically important and easy to study; high parameter count, memory use and outdated dense classifier compared with modern networks.
-
-## 7. Evaluation
-
-For classification report accuracy, macro-F1, per-class precision/recall, confusion matrix and ROC-AUC where appropriate. For segmentation report Dice, IoU, sensitivity and Hausdorff distance; for detection report mAP at stated IoU thresholds. Include parameter count, FLOPs, latency, input size and hardware for fair comparisons.
-
-## 8. PyTorch implementation guide
-
-Build the network from torch.nn convolution, activation, normalization, pooling, feature blocks and a task-specific head. Keep model definition separate from the training loop. Test tensor shapes with a dummy batch and verify gradients before long training. Record framework and CUDA versions.
-
-## 9. Practical use
-
-Choose this model when its accuracy/complexity trade-off matches the dataset size, image resolution, compute budget and target task. Compare it with a simpler baseline and a current strong baseline; historical importance does not guarantee best performance today.
-
-## 10. Limitations and responsible use
-
-Benchmark performance alone does not establish generalization. Check class imbalance, domain shift, calibration, subgroup performance and data leakage. Medical predictions are research support only and require external validation and qualified clinical oversight.
-
-## 11. Original reference
-
-Krizhevsky, Sutskever & Hinton, ImageNet Classification with Deep Convolutional Neural Networks (2012): https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html
-
-## 12. Suggested files
-
-- model.py — architecture definition
-- train.py — reproducible training entry point
-- evaluate.py — inference and metrics
-- config.yaml — experiment settings
-
-> **Implementation status:** This document explains the model. It does not claim that code, pretrained weights or benchmark results are already included.
+This is the canonical AlexNet design. Verify the actual input size, grouped-convolution setting, LRN usage, and classifier dimensions in this repository's `model.py`.

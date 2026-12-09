@@ -1,72 +1,52 @@
-# DeepLabV3
+# DeepLabV3 — Complete Architecture
 
-> **Introduced:** 2017  
-> **Directory:** 11_Segmentation/DeepLabV3
+DeepLabV3 is a semantic segmentation network designed to capture context at multiple spatial scales. Its key components are a feature-extraction backbone and Atrous Spatial Pyramid Pooling (ASPP), which applies parallel dilated convolutions at different rates.
 
-## 1. Motivation and core idea
+## Architecture diagram
 
-DeepLabV3 uses atrous (dilated) convolution and Atrous Spatial Pyramid Pooling (ASPP) to capture multi-scale context without aggressively reducing feature-map resolution.
+```mermaid
+flowchart TD
+ I["Input image"] --> B["CNN backbone"]
+ B --> F["High-level feature map"]
+ F --> A1["1×1 Conv branch"]
+ F --> A2["3×3 Atrous Conv, rate r1"]
+ F --> A3["3×3 Atrous Conv, rate r2"]
+ F --> A4["3×3 Atrous Conv, rate r3"]
+ F --> IMG["Image-level pooling"]
+ IMG --> PROJ["1×1 Conv + upsample to feature size"]
+ A1 --> CAT["Concatenate ASPP branches"]
+ A2 --> CAT
+ A3 --> CAT
+ A4 --> CAT
+ PROJ --> CAT
+ CAT --> FUSE["1×1 Conv / normalization / activation"]
+ FUSE --> DROP["Dropout (variant-dependent)"]
+ DROP --> CLS["1×1 class predictor"]
+ CLS --> UP["Upsample logits to input resolution"]
+ UP --> OUT["Pixel-wise segmentation map"]
+```
 
-## 2. Architecture and data flow
+## Atrous convolution
 
-Backbone feature map passes through parallel ASPP branches with different dilation rates, often including 1×1 convolution and image-level pooling; logits are upsampled to input size.
+Atrous (dilated) convolution inserts gaps between kernel elements. A 3×3 filter with dilation rate 1 is an ordinary 3×3 convolution. Larger dilation rates expand the receptive field without increasing the number of kernel weights or reducing feature-map resolution through additional pooling. If dilation becomes too large relative to the feature map, sampling can become sparse; ASPP uses multiple rates to cover different context ranges.
 
-Input is usually $X∈R^(B×C×H×W)$. Convolutional feature maps encode local appearance; downsampling increases receptive field but can lose precise localization. Dense prediction therefore combines semantic context with spatial detail.
+## ASPP branches
 
-## 3. Mathematical foundations
+ASPP processes the same backbone feature map through parallel branches:
+- A 1×1 convolution captures local channel combinations without expanding the spatial receptive field.
+- Several 3×3 atrous convolutions capture context at different effective scales.
+- An image-level pooling branch globally summarizes the feature map, projects the summary, and broadcasts it back to the feature-map size.
 
-### 3.1 Convolution
+The branch outputs are concatenated along channels and fused by a projection convolution. This creates a representation containing local, medium-range, large-range, and image-level context.
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output $size=floor((N+2P−D(K−1)−1)/S+1).$
+## Backbone and output head
 
-### 3.2 Model-specific mathematics
+The backbone extracts semantic features and typically uses an output stride chosen to balance detail and computation. DeepLabV3 often uses a modified ResNet or another CNN backbone with atrous operations in later stages. The ASPP output is passed to a classifier convolution that predicts class logits. These logits are upsampled to the input image size for pixel-wise prediction.
 
-Dilated convolution samples kernel positions with spacing r: $y[i,j]=Σ_(u,v)w[u,v]x[i+ru,j+rv]$. Effective kernel size $K_eff=K+(K−1)(r−1)$. ASPP concatenates branch features to combine receptive fields.
+## DeepLabV3 versus DeepLabV3+
 
-### 3.3 Output probabilities and objective
+DeepLabV3 is based on backbone + ASPP + prediction head. DeepLabV3+ adds an explicit decoder that combines low-level backbone features with ASPP output to refine object boundaries. Do not describe a decoder in a DeepLabV3 implementation unless the code actually implements the V3+ design.
 
-For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid $σ(z)=1/(1+e^(−z))$. Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+## Implementation note
 
-## 4. Training workflow
-
-1. Validate image/annotation correspondence and label definitions.
-2. Split at patient/source/video level before extracting crops or frames.
-3. Apply identical preprocessing at train and inference time.
-4. Record augmentation, optimizer, learning rate, schedule, batch size and random seed.
-5. Select checkpoints only with validation data.
-6. Evaluate on a held-out test set and inspect qualitative failures.
-
-## 5. Strengths and limitations
-
-Multi-scale context and controllable output stride; large dilation rates can create gridding effects and high-resolution features consume memory.
-
-## 6. Evaluation metrics
-
-Segmentation: Dice, IoU, sensitivity, specificity and Hausdorff distance. Detection: mAP at stated IoU thresholds, AP per class, precision/recall and inference latency. Report image size, NMS settings and confidence threshold for detectors.
-
-## 7. PyTorch implementation guide
-
-Use torch.nn layers for feature extraction and prediction heads. Assert output tensor shapes and coordinate conventions. For detectors, document box format (xyxy or cxcywh), normalization, matching/assignment, NMS and image resizing. Add a small-batch overfit test before full training.
-
-## 8. Applications and model selection
-
-Select based on object scale, boundary precision, class imbalance, latency target, hardware and annotation volume. Compare with a strong baseline and keep the data split fixed across experiments.
-
-## 9. Reproducibility and responsible use
-
-Avoid source/patient leakage, report external validation and inspect errors across relevant subgroups. A model's benchmark score does not guarantee deployment safety; medical use requires expert review and independent clinical validation.
-
-## 10. Primary reference
-
-Chen et al., Rethinking Atrous Convolution for Semantic Image Segmentation (2017): https://arxiv.org/abs/1706.05587
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- dataset.py — data and annotation pipeline
-- losses.py — objective functions
-- train.py — training
-- evaluate.py — metrics and inference
-- config.yaml — experiment settings
-
-> **Status:** This README explains theory and mathematics; it does not claim implementation code or pretrained weights are present.
+The backbone, output stride, dilation rates, normalization, and ASPP channel widths vary. Confirm these values in `model.py`; the diagram describes the standard DeepLabV3 pipeline.

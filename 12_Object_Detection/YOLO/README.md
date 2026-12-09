@@ -1,72 +1,52 @@
-# YOLO
+# YOLO — Complete Object Detection Architecture
 
-> **Introduced:** 2016 onward  
-> **Directory:** 12_Object_Detection/YOLO
+YOLO is a family of one-stage object detectors. A single forward pass extracts image features and predicts object locations and categories from one or more feature-map scales. The exact backbone, neck, head, and prediction format depend on the YOLO generation; this guide shows the common modern anchor-free/multi-scale design and explains where versions differ.
 
-## 1. Motivation and core idea
+## High-level architecture
 
-YOLO is a family of single-stage object detectors that predict object locations and classes directly from image features in one forward pass.
+```mermaid
+flowchart TD
+ I["Input image: resize / normalize"] --> B["Backbone: convolutional feature extraction"]
+ B --> F3["Feature map at fine resolution"]
+ B --> F4["Feature map at medium resolution"]
+ B --> F5["Feature map at coarse resolution"]
+ F3 --> N["Neck: FPN / PAN-style multi-scale fusion"]
+ F4 --> N
+ F5 --> N
+ N --> H3["Detection head: fine scale"]
+ N --> H4["Detection head: medium scale"]
+ N --> H5["Detection head: coarse scale"]
+ H3 --> D["Decode box coordinates + class scores"]
+ H4 --> D
+ H5 --> D
+ D --> POST["Confidence filtering / NMS (version-dependent)"]
+ POST --> O["Final boxes, labels, confidence"]
+```
 
-## 2. Architecture and data flow
+## Backbone
 
-Modern YOLO variants commonly use backbone, multi-scale neck (feature pyramid/PAN-style fusion) and detection head. The head predicts box parameters, object/class scores at multiple spatial scales; exact heads and assignment rules vary by version.
+The backbone transforms pixels into feature maps. Early layers detect edges and textures; deeper stages combine them into object parts and semantic patterns. YOLO versions use different backbone blocks: early versions used Darknet convolutional stacks, while later versions introduced CSP-style feature paths, C2f-like blocks, or other efficient designs. The backbone usually produces feature maps at several strides, such as fine, medium, and coarse resolutions.
 
-Input is usually $X∈R^(B×C×H×W)$. Convolutional feature maps encode local appearance; downsampling increases receptive field but can lose precise localization. Dense prediction therefore combines semantic context with spatial detail.
+## Neck: multi-scale feature fusion
 
-## 3. Mathematical foundations
+Objects appear at different sizes. Fine-resolution features preserve small-object location but have weaker semantics. Coarse features contain stronger semantic information but less spatial detail. A feature pyramid network (FPN) commonly sends deep features upward and merges them with shallower features. A path aggregation network (PAN) adds bottom-up fusion so localization information can travel back toward deeper levels. The fused maps are passed to detection heads.
 
-### 3.1 Convolution
+## Detection head
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output $size=floor((N+2P−D(K−1)−1)/S+1).$
+Each head predicts outputs at one feature-map scale. In anchor-based designs, predictions refine predefined anchor boxes. In anchor-free designs, the head predicts box distances or coordinates relative to feature locations. Modern decoupled heads may use separate branches for box regression and classification; some generations also have objectness or distribution-based regression outputs. These details are version-specific.
 
-### 3.2 Model-specific mathematics
+## Prediction and post-processing
 
-A box may be parameterized by center (x,y), width w and height h. $IoU=|B∩B*|/|B∪B*|$. Typical objectives combine localization/IoU loss, objectness and classification; modern versions differ in anchor-based vs anchor-free prediction and label assignment.
+The model converts raw head outputs into image-space boxes and class scores. Confidence filtering removes weak candidates. Non-maximum suppression (NMS) or a version-specific alternative suppresses duplicate boxes that overlap strongly. The remaining detections are returned as bounding boxes, class labels, and confidence values.
 
-### 3.3 Output probabilities and objective
+## Training objectives
 
-For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid $σ(z)=1/(1+e^(−z))$. Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+YOLO training commonly combines localization loss, classification loss, and sometimes objectness loss. Box losses may use IoU-family objectives; some versions use distribution focal loss or related regression formulations. Label assignment, loss weighting, and NMS are not identical across YOLO versions.
 
-## 4. Training workflow
+## Important version warning
 
-1. Validate image/annotation correspondence and label definitions.
-2. Split at patient/source/video level before extracting crops or frames.
-3. Apply identical preprocessing at train and inference time.
-4. Record augmentation, optimizer, learning rate, schedule, batch size and random seed.
-5. Select checkpoints only with validation data.
-6. Evaluate on a held-out test set and inspect qualitative failures.
+“YOLO” is not one fixed architecture. YOLOv1, YOLOv3, YOLOv5, YOLOv8, YOLO11, and other branches differ in backbone blocks, anchor strategy, head design, loss, and post-processing. This README is a family-level explanation. Record the exact version in code and experiments.
 
-## 5. Strengths and limitations
+## Implementation note
 
-Fast end-to-end detection and strong practical ecosystem; architecture and loss vary substantially across YOLO generations, so always identify the exact version.
-
-## 6. Evaluation metrics
-
-Segmentation: Dice, IoU, sensitivity, specificity and Hausdorff distance. Detection: mAP at stated IoU thresholds, AP per class, precision/recall and inference latency. Report image size, NMS settings and confidence threshold for detectors.
-
-## 7. PyTorch implementation guide
-
-Use torch.nn layers for feature extraction and prediction heads. Assert output tensor shapes and coordinate conventions. For detectors, document box format (xyxy or cxcywh), normalization, matching/assignment, NMS and image resizing. Add a small-batch overfit test before full training.
-
-## 8. Applications and model selection
-
-Select based on object scale, boundary precision, class imbalance, latency target, hardware and annotation volume. Compare with a strong baseline and keep the data split fixed across experiments.
-
-## 9. Reproducibility and responsible use
-
-Avoid source/patient leakage, report external validation and inspect errors across relevant subgroups. A model's benchmark score does not guarantee deployment safety; medical use requires expert review and independent clinical validation.
-
-## 10. Primary reference
-
-Redmon et al., You Only Look Once: Unified, Real-Time Object Detection (2016): https://arxiv.org/abs/1506.02640
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- dataset.py — data and annotation pipeline
-- losses.py — objective functions
-- train.py — training
-- evaluate.py — metrics and inference
-- config.yaml — experiment settings
-
-> **Status:** This README explains theory and mathematics; it does not claim implementation code or pretrained weights are present.
+Inspect `model.py` for the selected YOLO version, feature strides, anchor configuration (if any), head outputs, and post-processing.

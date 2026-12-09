@@ -1,34 +1,56 @@
-# ResNeXt Architectures
+# ResNeXt Family — Complete Architecture Guide
 
-ResNeXt extends residual networks with a multi-branch transformation called a cardinality-based block. Its central idea is to split the transformation into multiple parallel paths, apply similar operations in each path, and aggregate their outputs. The number of parallel paths is called cardinality.
+ResNeXt is a residual CNN that uses grouped convolution to create multiple parallel transformations inside a bottleneck block. Its defining design variable is cardinality: the number of groups used in the grouped spatial convolution.
 
-## Grouped transformations
+## ResNeXt bottleneck diagram
 
-A ResNeXt bottleneck commonly follows a 1×1 → 3×3 grouped convolution → 1×1 pattern. The first 1×1 convolution adjusts channel width. The 3×3 grouped convolution divides channels into groups so each group processes a subset of channels. The final 1×1 convolution combines the group outputs and restores the required channel dimension. A residual shortcut is added, as in ResNet.
+```mermaid
+flowchart TD
+ X["Input feature tensor"] --> RED["1×1 Conv: reduce channels"]
+ RED --> BN1["BatchNorm + ReLU"]
+ BN1 --> GROUP["3×3 Grouped Conv: cardinality C"]
+ GROUP --> BN2["BatchNorm + ReLU"]
+ BN2 --> EXP["1×1 Conv: expand channels"]
+ EXP --> BN3["BatchNorm"]
+ X --> SK["Identity / 1×1 projection shortcut"]
+ BN3 --> ADD["Element-wise addition"]
+ SK --> ADD
+ ADD --> OUT["ReLU output"]
+```
 
-The grouped 3×3 convolution is a compact way to represent multiple transformations. Increasing cardinality increases the number of groups/parallel transformations while keeping the overall block pattern similar. The grouped operations must be configured so their channel dimensions are divisible by the group count.
+## Grouped convolution explained
 
-**Flow:** Input → 1×1 channel reduction → 3×3 grouped convolution → 1×1 channel expansion → Add residual shortcut → Activation.
+A normal convolution connects every output channel to all input channels. A grouped convolution splits input channels into groups. Each group performs its own convolution using only its subset of channels. The group outputs are combined in the output tensor. This reduces cross-channel connectivity within the spatial operation and creates multiple transformation paths.
 
-## Cardinality and width
+The first 1×1 convolution adjusts channel width before the grouped 3×3 convolution. The final 1×1 convolution mixes the group outputs and restores the block's output width. A residual shortcut is added to the transformed branch. If the dimensions change, a projection shortcut aligns the shapes.
 
-ResNeXt is often described using notation such as 32×4d: 32 groups (cardinality) with a per-group width of 4. The exact internal channel dimensions depend on the implementation and stage. The design emphasizes cardinality as a way to increase representational diversity, alongside depth and width.
+## Cardinality and notation
+
+A model described as 32×4d uses 32 groups and a per-group width of 4 in the bottleneck's grouped transformation. Cardinality is distinct from depth (number of layers) and width (channels). ResNeXt increases representational diversity by using more groups, rather than only making a conventional convolution wider.
+
+## Full network structure
+
+```mermaid
+flowchart TD
+ I["Input image"] --> STEM["7×7 Conv + BN + ReLU + MaxPool"]
+ STEM --> S1["Residual stage: bottleneck blocks, 256 output channels"]
+ S1 --> S2["Residual stage: bottleneck blocks, 512 output channels"]
+ S2 --> S3["Residual stage: bottleneck blocks, 1024 output channels"]
+ S3 --> S4["Residual stage: bottleneck blocks, 2048 output channels"]
+ S4 --> GAP["Global average pooling"]
+ GAP --> FC["Classifier"]
+```
+
+The four residual stages progressively reduce spatial resolution and increase channel width. The first block of a stage commonly downsamples and uses a projection shortcut. Remaining blocks preserve the stage dimensions.
 
 ## Common variants
 
-**ResNeXt50_32x4d** uses a 50-layer residual bottleneck architecture with grouped transformations and cardinality 32, with a per-group width configuration of 4d.
+ResNeXt50_32x4d uses the 50-layer bottleneck stage layout with cardinality 32 and 4d group width. ResNeXt101_32x8d is deeper and uses a wider per-group transformation. Exact stage counts and channel widths should be verified in the implementation.
 
-**ResNeXt101_32x8d** uses a deeper 101-layer network and a wider per-group configuration. It therefore increases both depth and the capacity of grouped transformations, with a corresponding rise in compute and memory use.
+## ResNeXt versus Inception
 
-## Architectural comparison
+Inception exposes parallel branches with different operations, such as 1×1, 3×3, 5×5, and pooling, then concatenates their outputs. ResNeXt uses grouped convolution within a bottleneck, giving multiple transformations with a uniform operation and residual addition.
 
-| Model | Depth | Grouped transformation | Architectural consequence |
-|---|---|---|---|
-| ResNeXt50_32x4d | 50-layer family configuration | 32 groups, 4d per-group width | Moderate-depth cardinality-based residual model |
-| ResNeXt101_32x8d | 101-layer family configuration | 32 groups, 8d per-group width | Deeper and wider grouped transformations; higher resource demand |
+## Implementation note
 
-## ResNeXt versus ResNet
-
-Both use residual shortcuts and bottleneck-style stages. Standard ResNet uses a regular convolution in the bottleneck's spatial transformation. ResNeXt uses grouped convolution, which creates multiple transformation groups within the same block. This is not the same as Inception: Inception uses visibly different parallel branches (different kernel paths) and concatenates their outputs, while ResNeXt uses grouped transformations within a unified residual bottleneck.
-
-**Repository note:** This folder currently contains a family-level `model.py`, not named variant subfolders. The common variants above are explanatory references; verify actual group count and width from the implementation.
+Check the grouped-convolution `groups` value, bottleneck width, stage depths, stride placement, and projection shortcut in `model.py`.

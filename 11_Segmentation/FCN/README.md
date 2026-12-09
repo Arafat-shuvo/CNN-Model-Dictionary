@@ -1,72 +1,63 @@
-# Fully Convolutional Network (FCN)
+# Fully Convolutional Network (FCN) — Complete Architecture
 
-> **Introduced:** 2015  
-> **Directory:** 11_Segmentation/FCN
+FCN converts an image-classification CNN into a dense predictor. It removes fully connected classification layers and uses convolutional layers to retain spatial feature maps. Coarse deep predictions are upsampled and fused with shallower features to improve localization.
 
-## 1. Motivation and core idea
+## FCN-32s architecture
 
-FCN replaces fully connected classifier layers with convolutional layers so a network can produce spatial score maps for semantic segmentation.
+```mermaid
+flowchart TD
+ I["Input image"] --> V["Convolutional backbone"]
+ V --> C7["Coarse deep feature / 1×1 class score map"]
+ C7 --> U32["Transposed convolution: upsample ×32"]
+ U32 --> O32["Pixel-wise class score map"]
+```
 
-## 2. Architecture and data flow
+## FCN-16s architecture
 
-A classification backbone produces coarse feature maps; 1×1 convolution creates class score channels, transposed convolution upsamples them, and skip fusion combines coarse semantics with finer features (FCN-32s/16s/8s).
+```mermaid
+flowchart TD
+ I["Input image"] --> V["Convolutional backbone"]
+ V --> C7["Deep score map: stride 32"]
+ C7 --> U2["Upsample ×2"]
+ V --> P4["Intermediate feature: stride 16 → 1×1 class scores"]
+ U2 --> F["Element-wise score fusion"]
+ P4 --> F
+ F --> U16["Upsample ×16"]
+ U16 --> O["Pixel-wise class score map"]
+```
 
-Input is usually $X∈R^(B×C×H×W)$. Convolutional feature maps encode local appearance; downsampling increases receptive field but can lose precise localization. Dense prediction therefore combines semantic context with spatial detail.
+## FCN-8s architecture
 
-## 3. Mathematical foundations
+```mermaid
+flowchart TD
+ I["Input image"] --> V["Convolutional backbone"]
+ V --> D["Deep score: stride 32"]
+ D --> U2["Upsample ×2"]
+ V --> M["Intermediate score: stride 16"]
+ U2 --> F16["Fuse stride-16 scores"]
+ M --> F16
+ F16 --> U2B["Upsample ×2"]
+ V --> S["Shallow score: stride 8"]
+ U2B --> F8["Fuse stride-8 scores"]
+ S --> F8
+ F8 --> U8["Upsample ×8"]
+ U8 --> O["Pixel-wise class score map"]
+```
 
-### 3.1 Convolution
+## Backbone and score maps
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output $size=floor((N+2P−D(K−1)−1)/S+1).$
+A classification backbone such as VGG extracts feature maps while reducing spatial resolution. The final classifier layers are replaced with convolutional operations, often a 1×1 convolution that converts feature channels into per-class score maps. These score maps remain spatial, so each location has a class-score vector.
 
-### 3.2 Model-specific mathematics
+## Why skip fusion is needed
 
-A dense layer on a flattened feature vector is equivalent to a convolution whose kernel spans the feature map. Transposed convolution learns upsampling; skip fusion adds aligned score maps: $S=Upsample(S_coarse)+S_fine.$
+Deep feature maps have strong semantic information but are coarse because repeated pooling or strided convolution has reduced resolution. Shallow feature maps retain more precise location and boundary information but have weaker semantic meaning. FCN combines these signals by adding score maps at matching resolutions.
 
-### 3.3 Output probabilities and objective
+FCN-32s upsamples the deepest prediction directly to the input size. FCN-16s first combines the deep score with a stride-16 score before final upsampling. FCN-8s adds a further stride-8 fusion. The progressively finer fusion improves localization detail.
 
-For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid $σ(z)=1/(1+e^(−z))$. Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+## Upsampling and output
 
-## 4. Training workflow
+Transposed convolution can learn how to upsample score maps. It is often initialized to perform bilinear interpolation, though it can then be trained. The final output contains one score map per class at the image resolution. Softmax across classes gives per-pixel class probabilities.
 
-1. Validate image/annotation correspondence and label definitions.
-2. Split at patient/source/video level before extracting crops or frames.
-3. Apply identical preprocessing at train and inference time.
-4. Record augmentation, optimizer, learning rate, schedule, batch size and random seed.
-5. Select checkpoints only with validation data.
-6. Evaluate on a held-out test set and inspect qualitative failures.
+## Implementation note
 
-## 5. Strengths and limitations
-
-Simple foundational dense-prediction architecture; coarse outputs and learned upsampling can blur boundaries compared with modern decoders.
-
-## 6. Evaluation metrics
-
-Segmentation: Dice, IoU, sensitivity, specificity and Hausdorff distance. Detection: mAP at stated IoU thresholds, AP per class, precision/recall and inference latency. Report image size, NMS settings and confidence threshold for detectors.
-
-## 7. PyTorch implementation guide
-
-Use torch.nn layers for feature extraction and prediction heads. Assert output tensor shapes and coordinate conventions. For detectors, document box format (xyxy or cxcywh), normalization, matching/assignment, NMS and image resizing. Add a small-batch overfit test before full training.
-
-## 8. Applications and model selection
-
-Select based on object scale, boundary precision, class imbalance, latency target, hardware and annotation volume. Compare with a strong baseline and keep the data split fixed across experiments.
-
-## 9. Reproducibility and responsible use
-
-Avoid source/patient leakage, report external validation and inspect errors across relevant subgroups. A model's benchmark score does not guarantee deployment safety; medical use requires expert review and independent clinical validation.
-
-## 10. Primary reference
-
-Long et al., Fully Convolutional Networks for Semantic Segmentation (2015): https://arxiv.org/abs/1411.4038
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- dataset.py — data and annotation pipeline
-- losses.py — objective functions
-- train.py — training
-- evaluate.py — metrics and inference
-- config.yaml — experiment settings
-
-> **Status:** This README explains theory and mathematics; it does not claim implementation code or pretrained weights are present.
+FCN refers to a family of variants. The backbone, skip fusion levels, transposed-convolution settings, and output stride must be read from `model.py`; the diagram above distinguishes the standard 32s, 16s, and 8s designs.

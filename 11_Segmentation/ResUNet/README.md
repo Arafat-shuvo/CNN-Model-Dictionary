@@ -1,72 +1,69 @@
-# ResUNet
+# ResUNet — Complete Architecture
 
-> **Introduced:** 2018  
-> **Directory:** 11_Segmentation/ResUNet
+ResUNet combines a U-Net encoder–decoder with residual convolution blocks. The U-shaped path captures multi-scale context and recovers spatial resolution; residual additions change how features are transformed inside the blocks.
 
-## 1. Motivation and core idea
+## Architecture diagram
 
-ResUNet combines U-Net's encoder–decoder localization with residual blocks to improve feature learning and gradient propagation.
+```mermaid
+flowchart TD
+ I["Input image"] --> E1["Residual encoder block: 64"]
+ E1 --> P1["Downsample"]
+ P1 --> E2["Residual encoder block: 128"]
+ E2 --> P2["Downsample"]
+ P2 --> E3["Residual encoder block: 256"]
+ E3 --> P3["Downsample"]
+ P3 --> E4["Residual encoder block: 512"]
+ E4 --> P4["Downsample"]
+ P4 --> B["Residual bottleneck: 1024"]
+ B --> U4["Upsample"]
+ E4 --> C4["Concatenate encoder skip"]
+ U4 --> C4
+ C4 --> D4["Residual decoder block: 512"]
+ D4 --> U3["Upsample"]
+ E3 --> C3["Concatenate encoder skip"]
+ U3 --> C3
+ C3 --> D3["Residual decoder block: 256"]
+ D3 --> U2["Upsample"]
+ E2 --> C2["Concatenate encoder skip"]
+ U2 --> C2
+ C2 --> D2["Residual decoder block: 128"]
+ D2 --> U1["Upsample"]
+ E1 --> C1["Concatenate encoder skip"]
+ U1 --> C1
+ C1 --> D1["Residual decoder block: 64"]
+ D1 --> OUT["1×1 Conv → segmentation logits"]
+```
 
-## 2. Architecture and data flow
+## Residual block
 
-Encoder downsamples through residual convolution blocks; decoder upsamples and fuses encoder skip features. Residual blocks may use two or more convolutions with identity/projection shortcuts.
+```mermaid
+flowchart LR
+ X["Input x"] --> C1["3×3 Conv + Norm + ReLU"]
+ C1 --> C2["3×3 Conv + Norm"]
+ X --> PROJ["Identity or 1×1 projection"]
+ C2 --> ADD["Element-wise addition"]
+ PROJ --> ADD
+ ADD --> ACT["ReLU"]
+```
 
-Input is usually $X∈R^(B×C×H×W)$. Convolutional feature maps encode local appearance; downsampling increases receptive field but can lose precise localization. Dense prediction therefore combines semantic context with spatial detail.
+A residual block learns a transformation F(x) and adds the input: y = ReLU(F(x) + x). If channel count or spatial resolution changes, a projection shortcut aligns the shapes. This direct path supports gradient flow and lets the block refine rather than completely replace its input representation.
 
-## 3. Mathematical foundations
+## Encoder
 
-### 3.1 Convolution
+The encoder applies residual blocks at progressively smaller resolutions. Downsampling may use max-pooling or strided convolution, depending on the implementation. Channel width usually increases at deeper stages, allowing the network to represent more complex patterns.
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output $size=floor((N+2P−D(K−1)−1)/S+1).$
+## Bottleneck
 
-### 3.2 Model-specific mathematics
+The bottleneck sits at the lowest resolution and largest channel width. It gathers broad contextual information before decoding. Residual blocks allow multiple transformations at this deep level.
 
-Residual block $y=F(x;W)+x (or F(x)+W_sx for shape mismatch)$. Decoder fusion often $D_l=Conv([E_l,Up(D_(l+1))])$. Residual shortcuts provide a direct additive path for gradients.
+## Decoder and skip fusion
 
-### 3.3 Output probabilities and objective
+The decoder upsamples a deep feature map, concatenates it with the corresponding encoder feature map, and applies a residual refinement block. The skip connection restores localization information; the residual shortcut inside the decoder block improves feature and gradient flow. These are two different connections: U-Net-style skip fusion between scales and ResNet-style addition inside a block.
 
-For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid $σ(z)=1/(1+e^(−z))$. Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+## Output
 
-## 4. Training workflow
+A 1×1 convolution maps the final feature channels to class logits at the target spatial resolution. Binary or multi-class activation is applied according to the loss and inference pipeline.
 
-1. Validate image/annotation correspondence and label definitions.
-2. Split at patient/source/video level before extracting crops or frames.
-3. Apply identical preprocessing at train and inference time.
-4. Record augmentation, optimizer, learning rate, schedule, batch size and random seed.
-5. Select checkpoints only with validation data.
-6. Evaluate on a held-out test set and inspect qualitative failures.
+## Implementation note
 
-## 5. Strengths and limitations
-
-Combines context, localization and residual learning; exact ResUNet variants differ, and residual blocks increase compute versus a plain U-Net.
-
-## 6. Evaluation metrics
-
-Segmentation: Dice, IoU, sensitivity, specificity and Hausdorff distance. Detection: mAP at stated IoU thresholds, AP per class, precision/recall and inference latency. Report image size, NMS settings and confidence threshold for detectors.
-
-## 7. PyTorch implementation guide
-
-Use torch.nn layers for feature extraction and prediction heads. Assert output tensor shapes and coordinate conventions. For detectors, document box format (xyxy or cxcywh), normalization, matching/assignment, NMS and image resizing. Add a small-batch overfit test before full training.
-
-## 8. Applications and model selection
-
-Select based on object scale, boundary precision, class imbalance, latency target, hardware and annotation volume. Compare with a strong baseline and keep the data split fixed across experiments.
-
-## 9. Reproducibility and responsible use
-
-Avoid source/patient leakage, report external validation and inspect errors across relevant subgroups. A model's benchmark score does not guarantee deployment safety; medical use requires expert review and independent clinical validation.
-
-## 10. Primary reference
-
-Zhang et al., Road Extraction by Deep Residual U-Net (2018): https://ieeexplore.ieee.org/document/8421020
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- dataset.py — data and annotation pipeline
-- losses.py — objective functions
-- train.py — training
-- evaluate.py — metrics and inference
-- config.yaml — experiment settings
-
-> **Status:** This README explains theory and mathematics; it does not claim implementation code or pretrained weights are present.
+“ResUNet” has multiple published variants. Some use residual units with pre-activation, some use different downsampling, and some add attention or recurrent blocks. The diagram describes a common residual U-shaped pattern; confirm exact details in `model.py`.

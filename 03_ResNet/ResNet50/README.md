@@ -1,82 +1,49 @@
-# ResNet-50
+# ResNet50 — Complete Architecture
 
-> **Introduced:** 2015  
-> **Folder:** 03_ResNet/ResNet50
+ResNet50 is a 50-layer residual CNN built from bottleneck blocks. Each bottleneck uses a 1×1 convolution to reduce channels, a 3×3 convolution for spatial feature extraction, and a 1×1 convolution to expand channels. A shortcut is added to the transformed branch.
 
-## 1. Overview and motivation
+## Architecture diagram
 
-ResNet50 is a 50-layer Residual Network that uses bottleneck residual blocks to build a deep feature hierarchy. A standard bottleneck block applies a 1×1 convolution to reduce channel dimensionality, a 3×3 convolution to process spatial information, and a final 1×1 convolution to expand channels. The transformed signal is added to an identity or projection shortcut. This structure enables substantial depth without making every convolution operate on the widest channel representation.
+```mermaid
+flowchart TD
+ A["Input: 224×224×3"] --> STEM["Stem: 7×7 Conv 64, stride 2 + BN + ReLU"]
+ STEM --> MP["3×3 MaxPool, stride 2"]
+ MP --> S1["Stage 1: 3 Bottleneck blocks; output 256 channels"]
+ S1 --> S2["Stage 2: 4 Bottleneck blocks; output 512 channels"]
+ S2 --> S3["Stage 3: 6 Bottleneck blocks; output 1024 channels"]
+ S3 --> S4["Stage 4: 3 Bottleneck blocks; output 2048 channels"]
+ S4 --> GAP["Global average pooling"]
+ GAP --> FC["Linear classifier"]
+```
 
-The motivation is to make very deep CNNs trainable and computationally manageable. Residual learning gives the network a direct information and gradient path, while bottleneck blocks reduce the cost of the central spatial convolution. The architecture progressively downsamples feature maps and increases channel capacity, making it effective as a general-purpose visual backbone for classification and as an encoder for detection or segmentation systems.
+## Bottleneck block internals
 
-**Comparison with related models.** Compared with ResNet18 and ResNet34, ResNet50 is deeper and uses bottleneck blocks rather than basic blocks, generally providing higher representational capacity at greater computational cost. Compared with VGG16/19, ResNet50 uses shortcut connections and a more parameter-conscious block design rather than a plain stack of convolutions. Compared with ResNeXt, ResNet50's bottleneck transformation is not explicitly split into multiple parallel groups; ResNeXt adds cardinality through grouped transformations. Compared with DenseNet, ResNet combines the block input and output by addition, while DenseNet concatenates feature maps across layers.
+```mermaid
+flowchart LR
+ X["Input"] --> C1["1×1 Conv: reduce channels"]
+ C1 --> B1["BN + ReLU"]
+ B1 --> C2["3×3 Conv: spatial processing"]
+ C2 --> B2["BN + ReLU"]
+ B2 --> C3["1×1 Conv: expand channels"]
+ C3 --> B3["BatchNorm"]
+ X --> SK["Identity or 1×1 projection"]
+ B3 --> ADD["Element-wise addition"]
+ SK --> ADD
+ ADD --> R["ReLU"]
+```
 
-ResNet50 is a common transfer-learning baseline and a strong encoder for many vision tasks. For small datasets, carefully controlled fine-tuning is important to avoid overfitting. For edge deployment, compare its latency and memory footprint against MobileNet or EfficientNet rather than relying on parameter count alone.
+The first 1×1 convolution reduces the channel width so the 3×3 convolution is cheaper. The 3×3 layer extracts spatial patterns. The final 1×1 convolution expands the representation to the block's output width. The shortcut is either identity or a learned 1×1 projection when dimensions differ. The residual and shortcut tensors are added element-wise.
 
-## 2. Architecture and data flow
+## Stage-by-stage explanation
 
-Stem followed by four stages of [3,4,6,3] bottleneck blocks. Each block uses 1×1 channel reduction, 3×3 spatial convolution and 1×1 channel expansion (×4).
+The stem reduces image resolution before the residual hierarchy. Stage 1 contains three bottleneck blocks and produces 256 channels. Stage 2 contains four blocks and produces 512 channels. Stage 3 contains six blocks and produces 1024 channels. Stage 4 contains three blocks and produces 2048 channels. The first block of each later stage changes resolution and channel width; remaining blocks refine features at that stage's resolution.
 
-A CNN input is commonly $X ∈ R^(B×C×H×W)$: batch, channels, height and width. Early layers learn edges/textures; deeper layers combine them into semantic patterns. Exact tensor sizes depend on padding, stride, dilation and pooling.
+Global average pooling converts the final 7×7×2048 feature tensor into a 2048-dimensional vector for the classifier.
 
-## 3. Mathematical foundations
+## Why use a bottleneck?
 
-### 3.1 Convolution
+A direct 3×3 convolution at very high channel width is expensive. The 1×1 reduction narrows the representation before spatial convolution, and the 1×1 expansion restores the required width afterward. This allows ResNet50 to be deeper than BasicBlock networks while keeping computation manageable.
 
-$Y[k,i,j] = b[k] + Σ(c,u,v) W[k,c,u,v] X[c, iS+uD−P, jS+vD−P].$
+## Implementation note
 
-Here W is a learnable kernel, b is bias, S stride, D dilation and P padding. Output size per axis is floor((N+2P−D(K−1)−1)/S+1).
-
-### 3.2 Model-specific principle
-
-Bottleneck $F(x)=W_3×1 * σ(W_2×3 * σ(W_1×1*x))$. Output $y=F(x)+x$; projection shortcut aligns dimensions. 1×1 layers reduce expensive 3×3 computation.
-
-### 3.3 Activation and normalization
-
-$ReLU(x)=max(0,x)$. Batch normalization: $x̂=(x−μ_B)/sqrt(σ²_B+ε), then y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
-
-## 4. Training objective
-
-For single-label classification, cross-entropy is $L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c]$, where $p=softmax(z)$. For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
-
-## 5. Training workflow
-
-1. Split data at the correct independent unit (patient/person/video/site when applicable).
-2. Apply consistent resizing/cropping; calculate normalization statistics on training data only.
-3. Initialize from scratch or document the pretrained checkpoint.
-4. Record optimizer, learning rate, batch size, scheduler, epochs and random seed.
-5. Monitor validation metrics and avoid tuning against the test set.
-6. Evaluate on a held-out test set; report repeated-seed variation where feasible.
-
-## 6. Strengths and limitations
-
-Widely used pretrained backbone for classification, detection and segmentation; more compute than ResNet18/34 and can overfit small datasets without careful fine-tuning.
-
-## 7. Evaluation
-
-For classification report accuracy, macro-F1, per-class precision/recall, confusion matrix and ROC-AUC where appropriate. For segmentation report Dice, IoU, sensitivity and Hausdorff distance; for detection report mAP at stated IoU thresholds. Include parameter count, FLOPs, latency, input size and hardware for fair comparisons.
-
-## 8. PyTorch implementation guide
-
-Build the network from torch.nn convolution, activation, normalization, pooling, feature blocks and a task-specific head. Keep model definition separate from the training loop. Test tensor shapes with a dummy batch and verify gradients before long training. Record framework and CUDA versions.
-
-## 9. Practical use
-
-Choose this model when its accuracy/complexity trade-off matches the dataset size, image resolution, compute budget and target task. Compare it with a simpler baseline and a current strong baseline; historical importance does not guarantee best performance today.
-
-## 10. Limitations and responsible use
-
-Benchmark performance alone does not establish generalization. Check class imbalance, domain shift, calibration, subgroup performance and data leakage. Medical predictions are research support only and require external validation and qualified clinical oversight.
-
-## 11. Original reference
-
-He et al. (2015): https://arxiv.org/abs/1512.03385
-
-## 12. Suggested files
-
-- model.py — architecture definition
-- train.py — reproducible training entry point
-- evaluate.py — inference and metrics
-- config.yaml — experiment settings
-
-> **Implementation status:** This document explains the model. It does not claim that code, pretrained weights or benchmark results are already included.
+The common ResNet50 uses bottleneck expansion factor 4. Some implementations place the stage-downsampling stride in different bottleneck convolutions (often called v1 versus v1.5 conventions). Check `model.py` for the exact stride placement.

@@ -1,34 +1,59 @@
-# ConvNeXt Architectures
+# ConvNeXt Family — Complete Architecture Guide
 
-ConvNeXt revisits a conventional convolutional network using design choices popularized by modern vision transformers. It retains convolution as its core operation but updates the stem, stage structure, normalization, activation, and block layout to create a modernized hierarchical CNN.
+ConvNeXt is a modernized convolutional network that borrows several design ideas associated with vision transformers while retaining convolution as its core operation. It uses a hierarchical four-stage backbone and a large-kernel depthwise convolution block with pointwise channel mixing.
 
-## ConvNeXt block
+## ConvNeXt block diagram
 
-A typical ConvNeXt block applies a 7×7 depthwise convolution, then LayerNorm, then a pointwise channel expansion (implemented as a linear layer or 1×1 convolution), GELU activation, and a pointwise projection back to the original channel dimension. A residual shortcut adds the block input to the transformed output. Layer scale and stochastic depth may be used in standard configurations.
+```mermaid
+flowchart TD
+ X["Input feature tensor"] --> DW["7×7 Depthwise Conv"]
+ DW --> LN["LayerNorm"]
+ LN --> EXP["Pointwise channel expansion (typically 4×)"]
+ EXP --> GELU["GELU activation"]
+ GELU --> PROJ["Pointwise channel projection"]
+ PROJ --> LS["Layer scale (when configured)"]
+ LS --> SD["Stochastic depth (training)"]
+ X --> SK["Identity shortcut"]
+ SD --> ADD["Residual addition"]
+ SK --> ADD
+ ADD --> Y["Output feature tensor"]
+```
 
-The 7×7 depthwise convolution gives each channel a relatively large spatial receptive field without performing full cross-channel mixing. The pointwise expansion and projection perform channel mixing efficiently. LayerNorm is used instead of the BatchNorm pattern common in many earlier CNNs.
+## Why depthwise 7×7 convolution?
 
-**Block flow:** 7×7 Depthwise Conv → LayerNorm → Channel expansion → GELU → Channel projection → Residual addition.
+The depthwise operation applies one spatial filter per channel. A 7×7 kernel provides a larger local receptive field than the 3×3 filters common in earlier CNNs, without mixing channels during spatial filtering. The pointwise expansion and projection then mix channel information. This division makes the block efficient while retaining a broad spatial context.
 
-## Hierarchical stages
+## LayerNorm and channel MLP
 
-ConvNeXt uses a multi-stage hierarchy. A stem downsamples the input and creates the initial channel representation. Between stages, downsampling layers reduce spatial resolution and increase channel width. Each stage repeats ConvNeXt blocks at its own resolution. The final representation is globally pooled and passed to the classification head.
+After the depthwise convolution, LayerNorm normalizes the channel representation. A pointwise linear transformation expands the channel dimension, GELU introduces non-linearity, and another pointwise transformation projects back to the original width. This is structurally similar to the channel-mixing MLP inside a transformer block, but spatial mixing is performed by convolution rather than self-attention.
+
+## Full ConvNeXt network flow
+
+```mermaid
+flowchart TD
+ I["Input image"] --> STEM["Patchify stem: 4×4 Conv, stride 4"]
+ STEM --> S1["Stage 1: repeated ConvNeXt blocks"]
+ S1 --> D1["LayerNorm + 2×2 downsampling Conv"]
+ D1 --> S2["Stage 2: repeated ConvNeXt blocks"]
+ S2 --> D2["LayerNorm + 2×2 downsampling Conv"]
+ D2 --> S3["Stage 3: repeated ConvNeXt blocks"]
+ S3 --> D3["LayerNorm + 2×2 downsampling Conv"]
+ D3 --> S4["Stage 4: repeated ConvNeXt blocks"]
+ S4 --> N["Final LayerNorm"]
+ N --> GAP["Global average pooling"]
+ GAP --> FC["Classifier head"]
+```
+
+The stem reduces input resolution using a 4×4 stride-4 convolution. Each stage repeats ConvNeXt blocks at a fixed resolution. Between stages, a normalization and downsampling convolution reduce height and width while increasing channel dimensions. The final feature map is globally pooled and classified.
 
 ## Model sizes
 
-ConvNeXt-Tiny, Small, Base, and Large share the same general block design but use different channel dimensions and block counts. Larger variants provide more capacity and require more computation and memory. The labels refer to model scale, not a different core block.
+ConvNeXt-Tiny, Small, Base, and Large share the same block family but use different stage depths and channel widths. Larger configurations increase representational capacity and computational requirements. The exact block counts and channel dimensions are configuration-specific.
 
-## Architectural comparison
+## ConvNeXt versus Vision Transformer
 
-| Variant | Core block | What changes | Practical implication |
-|---|---|---|---|
-| ConvNeXt-Tiny | 7×7 depthwise + pointwise MLP-like channel mixing + residual | Smallest configuration in this set | Lower-capacity, lower-cost starting point |
-| ConvNeXt-Small | Same block | Wider/deeper configuration than Tiny | Increased representation and compute |
-| ConvNeXt-Base | Same block | Larger stage dimensions/configuration | Higher capacity and resource use |
-| ConvNeXt-Large | Same block | Largest configuration in this set | Highest capacity and deployment cost |
+A Vision Transformer mixes spatial tokens using self-attention. ConvNeXt uses depthwise convolution for spatial mixing and pointwise transformations for channel mixing. It is a CNN with a modernized design, not a transformer.
 
-## ConvNeXt versus a Vision Transformer
+## Implementation note
 
-A Vision Transformer uses self-attention to mix information across tokens. ConvNeXt uses convolutional operations, including depthwise spatial filtering and pointwise channel mixing. Its block borrows some modern training and design choices, but it is still a CNN and does not become a transformer.
-
-**Repository note:** This folder currently contains a family-level `model.py`, not separate size-specific directories. Check the code for exact stage depths, channel dimensions, normalization, and stochastic-depth settings.
+Verify the stage depths, channels, stem, LayerNorm layout, layer-scale initialization, and stochastic-depth rate in `model.py`.

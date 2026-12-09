@@ -1,72 +1,54 @@
-# Faster R-CNN
+# Faster R-CNN — Complete Two-Stage Architecture
 
-> **Introduced:** 2015  
-> **Directory:** 12_Object_Detection/FasterRCNN
+Faster R-CNN is a two-stage object detector. The first stage proposes likely object regions using a Region Proposal Network (RPN). The second stage extracts a fixed-size feature for each proposal, classifies it, and refines its bounding box.
 
-## 1. Motivation and core idea
+## Architecture diagram
 
-Faster R-CNN is a two-stage detector: a Region Proposal Network (RPN) proposes candidate regions, then an RoI head classifies and refines each proposal.
+```mermaid
+flowchart TD
+ I["Input image"] --> BB["Backbone CNN"]
+ BB --> FM["Shared feature map"]
+ FM --> RPN["Region Proposal Network"]
+ RPN --> A["Anchor objectness scores + box deltas"]
+ A --> DEC["Decode anchors and clip boxes"]
+ DEC --> FILTER["Top-K selection + NMS"]
+ FILTER --> ROIS["Region proposals (RoIs)"]
+ FM --> ROI["RoI Align / RoI Pooling"]
+ ROIS --> ROI
+ ROI --> V["Fixed-size region feature"]
+ V --> HEAD["Fully connected / convolutional RoI head"]
+ HEAD --> CLS["Object class scores"]
+ HEAD --> REG["Class-specific or class-agnostic box refinement"]
+ CLS --> OUT["Final detections"]
+ REG --> OUT
+```
 
-## 2. Architecture and data flow
+## Backbone feature extractor
 
-A shared convolutional backbone feeds an RPN that predicts objectness and anchor offsets. Proposal boxes are filtered, RoI Pooling/Align extracts fixed-size features, and the second-stage head predicts classes and refined boxes.
+A CNN backbone processes the complete image once and creates a shared feature map. The feature map contains spatially organized visual information. The RPN and second-stage detector both use this shared representation, avoiding the need to run a separate CNN for every proposal.
 
-Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+## Region Proposal Network
 
-## 3. Mathematical foundations
+The RPN slides a small network over the shared feature map. At each location, it predicts objectness (object versus background) and bounding-box adjustments for a set of anchor boxes with different scales and aspect ratios. The predicted offsets refine anchors toward likely objects.
 
-### 3.1 Convolution
+Proposals are decoded into image coordinates, clipped to image boundaries, ranked, and filtered. Non-maximum suppression removes highly overlapping proposals. A top-K set of regions is retained for the second stage.
 
-2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
+## RoI feature extraction
 
-### 3.2 Model-specific mathematics
+Each proposed region has a different size. RoI Pooling or RoI Align converts each region into a fixed spatial feature size so it can be processed by a shared detection head. RoI Align avoids the coarse coordinate quantization used by RoI Pooling and is often preferred when precise alignment matters.
 
-For anchor a and ground-truth box g, encoded offsets are $t_x=(g_x−a_x)/a_w, t_y=(g_y−a_y)/a_h, t_w=log(g_w/a_w), t_h=log(g_h/a_h)$. RPN loss combines binary objectness and smooth-L1 box regression; second-stage loss combines classification and box regression.
+## Second-stage detection head
 
-### 3.3 Segmentation objective
+The fixed-size RoI feature is passed through a region head. The head predicts a class distribution (including background) and bounding-box refinement. Depending on the implementation, box regression may be class-specific or class-agnostic. The final scores and refined boxes are filtered to produce detections.
 
-Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+## Training flow
 
-## 4. Data preparation
+Faster R-CNN trains the RPN and second-stage detector with classification and box-regression objectives. In common implementations, proposals are sampled for training and matched to ground-truth boxes using IoU thresholds. The exact sampling and loss configuration vary.
 
-1. Split by patient before extracting slices, patches or augmentations.
-2. Verify modality order, image-mask alignment, voxel spacing and label mapping.
-3. Fit intensity normalization on training data only; document clipping, resampling and orientation handling.
-4. Use training-only augmentation; preserve valid label values with nearest-neighbor mask interpolation.
-5. Document patch sampling and foreground/background sampling ratios.
+## Why two stages?
 
-## 5. Training and validation
+The RPN narrows the search to a manageable set of likely object regions. The second stage spends more computation on those regions, enabling detailed region-level classification and box refinement. This is structurally different from one-stage detectors such as SSD and YOLO, which predict boxes and classes densely in one detection stage.
 
-Record optimizer, learning rate, scheduler, batch size, patch size, epochs, loss weights, seed and checkpoint-selection rule. Monitor per-class metrics and inspect empty/small target cases. Never select the final model using test performance.
+## Implementation note
 
-## 6. Strengths and limitations
-
-High-quality region-based detection and flexible backbone; proposal generation and RoI processing add latency and training complexity.
-
-## 7. Evaluation
-
-Report per-class Dice and IoU, sensitivity, specificity, precision and HD95/Hausdorff distance where appropriate. State aggregation level (slice, volume, patient) and handling of absent classes. Include external validation when possible.
-
-## 8. PyTorch implementation checklist
-
-Use Conv2d/Conv3d consistently with the intended dimensionality. Assert input/output shapes and label ranges. Test a tiny batch, overfit a few samples as a debugging check, and verify inverse resampling maps predictions back to original image geometry. Keep preprocessing metadata with each prediction.
-
-## 9. Clinical and research considerations
-
-Check scanner/site domain shift, subgroup performance, calibration and failure cases. Avoid leakage from multiple scans of the same patient. These models are research tools, not autonomous diagnostic systems; clinical deployment requires independent validation and qualified oversight.
-
-## 10. Primary reference
-
-Ren et al., Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks (2015): https://arxiv.org/abs/1506.01497
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- preprocessing.py — spacing/intensity pipeline
-- dataset.py — patient-level data loader
-- losses.py — segmentation objectives
-- train.py — training
-- evaluate.py — metrics and export
-- config.yaml — complete experiment configuration
-
-> **Status:** This README explains the method and mathematics; it does not claim implementation code, trained weights or clinical validation are included.
+Backbone, anchor sizes, aspect ratios, proposal limits, RoI operator, and box-head design are configurable. Inspect `model.py` and configuration files to identify the exact detector variant.

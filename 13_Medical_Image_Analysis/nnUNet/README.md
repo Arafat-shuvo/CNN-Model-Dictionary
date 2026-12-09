@@ -1,72 +1,59 @@
-# nnU-Net
+# nnU-Net — Complete Architecture and Self-Configuring Pipeline
 
-> **Introduced:** 2021  
-> **Directory:** 13_Medical_Image_Analysis/nnUNet
+nnU-Net is not a single fixed neural-network architecture. It is a self-configuring segmentation framework that analyzes a dataset and configures preprocessing, network dimensionality, patch size, training, inference, and post-processing. Its network is commonly U-Net-like, but the main contribution is the automated end-to-end pipeline.
 
-## 1. Motivation and core idea
+## Pipeline diagram
 
-nnU-Net is a self-configuring segmentation framework that adapts a U-Net pipeline to a dataset by analyzing image geometry, intensity and dataset properties.
+```mermaid
+flowchart TD
+ D["Dataset: images + segmentation labels"] --> FP["Dataset fingerprint"]
+ FP --> PP["Preprocessing configuration"]
+ FP --> PLAN["Experiment planning"]
+ PP --> RES["Target spacing / resampling"]
+ PP --> NORM["Intensity normalization"]
+ PP --> CROP["Cropping / foreground handling"]
+ PLAN --> DIM["Choose 2D / 3D full-resolution / cascade"]
+ PLAN --> PATCH["Patch size + batch size + network topology"]
+ RES --> TRAIN["Training pipeline"]
+ NORM --> TRAIN
+ CROP --> TRAIN
+ PATCH --> TRAIN
+ DIM --> TRAIN
+ TRAIN --> NET["U-Net-based segmentation network"]
+ NET --> VAL["Validation and model selection"]
+ VAL --> POST["Determine post-processing"]
+ POST --> INF["Inference on new scan"]
+ INF --> SEG["Final segmentation"]
+```
 
-## 2. Architecture and data flow
+## Dataset fingerprint
 
-The framework configures preprocessing, target spacing, patch size, batch size, 2D/3D or cascaded configuration, architecture, training schedule and postprocessing. It is a methodology/pipeline rather than one fixed novel network topology.
+The framework inspects dataset properties such as image dimensions, voxel spacing, intensity characteristics, number of modalities, label distribution, and available hardware constraints. These properties help determine an appropriate configuration rather than relying on one manually selected network setup.
 
-Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+## Preprocessing
 
-## 3. Mathematical foundations
+The pipeline can resample images to a target voxel spacing, normalize intensities, crop to the non-zero image region, and prepare labels consistently. The exact normalization method depends on the modality and dataset statistics. Preprocessing is part of the experiment definition and must be retained for inference.
 
-### 3.1 Convolution
+## Configuration planning
 
-2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
+nnU-Net plans one or more configurations based on image geometry and hardware. Common configurations include 2D, 3D full-resolution, and cascade-style 3D approaches. The framework selects patch size, batch size, network topology, pooling schedule, and other training settings. The goal is to fit useful volumetric context within available memory.
 
-### 3.2 Model-specific mathematics
+## Network architecture
 
-The central idea is dataset fingerprinting followed by rule-based configuration. For spacing $s=(s_x,s_y,s_z), resampling maps scans to a selected target spacing$; anisotropic spacing can motivate 2D kernels in early stages. Model selection and postprocessing are chosen from validation evidence.
+The core segmentation network is generally a U-Net-like encoder–decoder. The encoder applies convolutional blocks and downsampling to learn context; the decoder upsamples and fuses same-resolution encoder features through skip connections. The dimensionality can be 2D or 3D depending on the chosen plan. Convolution kernel sizes and pooling strides may be anisotropic when voxel spacing is anisotropic.
 
-### 3.3 Segmentation objective
+## Training and inference
 
-Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+The training pipeline uses a configured loss, data augmentation, sampling strategy, optimizer, schedule, and validation procedure. At inference, the same preprocessing is applied. Large volumes may be segmented with overlapping sliding-window patches; predictions are blended and converted back to the original geometry. Post-processing may be selected using validation data.
 
-## 4. Data preparation
+## Why nnU-Net is different
 
-1. Split by patient before extracting slices, patches or augmentations.
-2. Verify modality order, image-mask alignment, voxel spacing and label mapping.
-3. Fit intensity normalization on training data only; document clipping, resampling and orientation handling.
-4. Use training-only augmentation; preserve valid label values with nearest-neighbor mask interpolation.
-5. Document patch sampling and foreground/background sampling ratios.
+A manually built U-Net fixes architecture and preprocessing decisions in advance. nnU-Net systematically adapts these decisions to dataset geometry, modalities, and hardware. Therefore, two datasets can produce different nnU-Net configurations even though both use the same framework.
 
-## 5. Training and validation
+## Reproducibility requirements
 
-Record optimizer, learning rate, scheduler, batch size, patch size, epochs, loss weights, seed and checkpoint-selection rule. Monitor per-class metrics and inspect empty/small target cases. Never select the final model using test performance.
+Save the dataset fingerprint, generated plans, configuration, preprocessing settings, training configuration, checkpoint, and post-processing rules. Without these, “nnU-Net” alone does not uniquely identify the trained pipeline.
 
-## 6. Strengths and limitations
+## Implementation note
 
-Strong reproducible baseline across many biomedical datasets; configuration and preprocessing decisions must be recorded, and nnU-Net is not a guarantee of best performance on every task.
-
-## 7. Evaluation
-
-Report per-class Dice and IoU, sensitivity, specificity, precision and HD95/Hausdorff distance where appropriate. State aggregation level (slice, volume, patient) and handling of absent classes. Include external validation when possible.
-
-## 8. PyTorch implementation checklist
-
-Use Conv2d/Conv3d consistently with the intended dimensionality. Assert input/output shapes and label ranges. Test a tiny batch, overfit a few samples as a debugging check, and verify inverse resampling maps predictions back to original image geometry. Keep preprocessing metadata with each prediction.
-
-## 9. Clinical and research considerations
-
-Check scanner/site domain shift, subgroup performance, calibration and failure cases. Avoid leakage from multiple scans of the same patient. These models are research tools, not autonomous diagnostic systems; clinical deployment requires independent validation and qualified oversight.
-
-## 10. Primary reference
-
-Isensee et al., nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation (2021): https://www.nature.com/articles/s41592-020-01008-z
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- preprocessing.py — spacing/intensity pipeline
-- dataset.py — patient-level data loader
-- losses.py — segmentation objectives
-- train.py — training
-- evaluate.py — metrics and export
-- config.yaml — complete experiment configuration
-
-> **Status:** This README explains the method and mathematics; it does not claim implementation code, trained weights or clinical validation are included.
+This README describes the nnU-Net framework. Confirm whether this repository implements nnU-Net v1, nnU-Net v2, or a simplified educational approximation. A short custom `model.py` should not be described as the complete self-configuring framework unless it includes the planning and preprocessing pipeline.

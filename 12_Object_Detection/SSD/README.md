@@ -1,72 +1,61 @@
-# SSD
+# SSD — Single Shot MultiBox Detector
 
-> **Introduced:** 2016  
-> **Directory:** 12_Object_Detection/SSD
+SSD is a one-stage detector that predicts object classes and bounding-box offsets from several feature maps in one network pass. Its multi-resolution prediction design allows different feature-map scales to specialize in objects of different sizes.
 
-## 1. Motivation and core idea
+## Architecture diagram
 
-Single Shot MultiBox Detector predicts class scores and box offsets from multiple feature maps at different resolutions, avoiding a separate proposal stage.
+```mermaid
+flowchart TD
+ I["Input image"] --> B["Backbone CNN (e.g., VGG-style)"]
+ B --> F1["Early feature map: high resolution"]
+ B --> F2["Intermediate feature map"]
+ B --> F3["Deep feature map"]
+ B --> X["Additional convolutional feature layers"]
+ X --> F4["Lower-resolution feature map"]
+ X --> F5["Coarse feature map"]
+ F1 --> H1["3×3 predictor: class scores + box offsets"]
+ F2 --> H2["3×3 predictor: class scores + box offsets"]
+ F3 --> H3["3×3 predictor: class scores + box offsets"]
+ F4 --> H4["3×3 predictor: class scores + box offsets"]
+ F5 --> H5["3×3 predictor: class scores + box offsets"]
+ H1 --> M["Concatenate all scale predictions"]
+ H2 --> M
+ H3 --> M
+ H4 --> M
+ H5 --> M
+ M --> DEC["Decode offsets relative to default boxes"]
+ DEC --> NMS["Confidence threshold + NMS"]
+ NMS --> O["Final detections"]
+```
 
-## 2. Architecture and data flow
+## Backbone
 
-A backbone is followed by extra convolutional feature layers. Each scale predicts offsets and class scores for default boxes of several aspect ratios; hard-negative mining balances background examples.
+The backbone extracts progressively more semantic features. Early maps retain high spatial resolution and can localize small objects. Later maps have lower resolution but stronger semantic information. The original SSD300 uses a VGG-derived backbone with modifications, then appends extra convolutional layers to create additional feature scales.
 
-Input is usually $X∈R^(B×C×H×W)$. Convolutional feature maps encode local appearance; downsampling increases receptive field but can lose precise localization. Dense prediction therefore combines semantic context with spatial detail.
+## Extra feature layers
 
-## 3. Mathematical foundations
+After the backbone, additional convolutional blocks progressively reduce spatial dimensions. Each selected feature map becomes a prediction source. This is important: SSD does not make all predictions from one final map. It predicts from multiple resolutions so the detector can cover a range of object sizes.
 
-### 3.1 Convolution
+## Default boxes and prediction heads
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output $size=floor((N+2P−D(K−1)−1)/S+1).$
+At each spatial position of each selected feature map, SSD defines several default boxes with different scales and aspect ratios. A small 3×3 convolutional predictor produces:
+- class confidence scores for each default box;
+- coordinate offsets that adjust the default box toward the target object.
 
-### 3.2 Model-specific mathematics
+The number of default boxes per position depends on the feature level and chosen aspect ratios. The raw predictions from all feature maps are concatenated.
 
-For default box $d=(d_cx,d_cy,d_w,d_h), encode target offsets: t_x=(g_cx−d_cx)/d_w, t_y=(g_cy−d_cy)/d_h, t_w=log(g_w/d_w), t_h=log(g_h/d_h)$. MultiBox loss combines localization and confidence terms.
+## Box decoding and post-processing
 
-### 3.3 Output probabilities and objective
+Predicted offsets are decoded relative to the corresponding default boxes to obtain image-space bounding boxes. Confidence thresholds remove weak candidates. NMS suppresses highly overlapping boxes for the same class, leaving the final detections.
 
-For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid $σ(z)=1/(1+e^(−z))$. Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+## Why multi-scale heads matter
 
-## 4. Training workflow
+Small objects need fine spatial grids because a coarse feature map may not contain enough location detail. Large objects can be detected from coarser maps with larger receptive fields. SSD assigns different default-box scales to different feature-map levels, combining these detections in one forward pass.
 
-1. Validate image/annotation correspondence and label definitions.
-2. Split at patient/source/video level before extracting crops or frames.
-3. Apply identical preprocessing at train and inference time.
-4. Record augmentation, optimizer, learning rate, schedule, batch size and random seed.
-5. Select checkpoints only with validation data.
-6. Evaluate on a held-out test set and inspect qualitative failures.
+## SSD300 and SSD512
 
-## 5. Strengths and limitations
+The number refers to the nominal input image size. Changing input resolution affects feature-map dimensions and the number of candidate boxes. It does not change the central SSD principle of multi-scale default-box predictions.
 
-One-stage and multi-scale; small-object performance depends on feature resolution and default-box design, while dense negatives need careful sampling.
+## Implementation note
 
-## 6. Evaluation metrics
-
-Segmentation: Dice, IoU, sensitivity, specificity and Hausdorff distance. Detection: mAP at stated IoU thresholds, AP per class, precision/recall and inference latency. Report image size, NMS settings and confidence threshold for detectors.
-
-## 7. PyTorch implementation guide
-
-Use torch.nn layers for feature extraction and prediction heads. Assert output tensor shapes and coordinate conventions. For detectors, document box format (xyxy or cxcywh), normalization, matching/assignment, NMS and image resizing. Add a small-batch overfit test before full training.
-
-## 8. Applications and model selection
-
-Select based on object scale, boundary precision, class imbalance, latency target, hardware and annotation volume. Compare with a strong baseline and keep the data split fixed across experiments.
-
-## 9. Reproducibility and responsible use
-
-Avoid source/patient leakage, report external validation and inspect errors across relevant subgroups. A model's benchmark score does not guarantee deployment safety; medical use requires expert review and independent clinical validation.
-
-## 10. Primary reference
-
-Liu et al., SSD: Single Shot MultiBox Detector (2016): https://arxiv.org/abs/1512.02325
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- dataset.py — data and annotation pipeline
-- losses.py — objective functions
-- train.py — training
-- evaluate.py — metrics and inference
-- config.yaml — experiment settings
-
-> **Status:** This README explains theory and mathematics; it does not claim implementation code or pretrained weights are present.
+The backbone, feature-map sources, default-box scales/aspect ratios, and predictor channels must match in code. Check `model.py` before assuming a particular SSD configuration.

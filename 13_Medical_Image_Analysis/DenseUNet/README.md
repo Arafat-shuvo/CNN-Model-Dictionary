@@ -1,72 +1,66 @@
-# Dense U-Net / DenseUNet
+# DenseUNet — Complete Architecture
 
-> **Introduced:** 2018  
-> **Directory:** 13_Medical_Image_Analysis/DenseUNet
+DenseUNet combines U-Net-style multi-scale encoding and decoding with DenseNet-style dense connectivity. Each dense layer receives the concatenation of earlier feature maps in its dense block, encouraging feature reuse; the U-shaped path transfers high-resolution information to the decoder.
 
-## 1. Motivation and core idea
+## Architecture diagram
 
-DenseUNet combines U-Net-style multi-scale encoder–decoder structure with dense connectivity to reuse features and improve gradient propagation.
+```mermaid
+flowchart TD
+ I["Input image / volume"] --> S["Stem convolution"]
+ S --> E1["Encoder dense block"]
+ E1 --> T1["Transition: 1×1 Conv + downsample"]
+ T1 --> E2["Encoder dense block"]
+ E2 --> T2["Transition"]
+ T2 --> E3["Encoder dense block"]
+ E3 --> T3["Transition"]
+ T3 --> B["Dense bottleneck"]
+ B --> U3["Upsample"]
+ E3 --> C3["Concatenate skip"]
+ U3 --> C3
+ C3 --> D3["Decoder convolution / dense block"]
+ D3 --> U2["Upsample"]
+ E2 --> C2["Concatenate skip"]
+ U2 --> C2
+ C2 --> D2["Decoder convolution / dense block"]
+ D2 --> U1["Upsample"]
+ E1 --> C1["Concatenate skip"]
+ U1 --> C1
+ C1 --> D1["Decoder convolution / dense block"]
+ D1 --> OUT["1×1 Conv → segmentation logits"]
+```
 
-## 2. Architecture and data flow
+## Dense block internals
 
-Dense blocks concatenate outputs of earlier layers; encoder transitions downsample; decoder upsamples and fuses corresponding encoder features. The precise DenseUNet design varies across papers and application domains.
+```mermaid
+flowchart LR
+ X0["Input x₀"] --> L1["Layer 1: BN + ReLU + Conv"]
+ X0 --> CAT2["Concatenate"]
+ L1 --> CAT2
+ CAT2 --> L2["Layer 2: BN + ReLU + Conv"]
+ X0 --> CAT3["Concatenate all earlier features"]
+ L1 --> CAT3
+ L2 --> CAT3
+ CAT3 --> L3["Layer 3 ..."]
+```
 
-Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+In a dense block, layer k receives the concatenation of the block input and all previous layer outputs. If each layer contributes a fixed growth rate of new channels, the channel count increases through the block. Bottleneck variants use a 1×1 convolution before a 3×3 convolution to control computation. Transition layers use 1×1 convolution to compress channels and pooling or strided operations to reduce spatial resolution.
 
-## 3. Mathematical foundations
+## Encoder and bottleneck
 
-### 3.1 Convolution
+The encoder uses dense blocks to build rich feature representations. After each block, a transition layer reduces spatial size and may compress channels. The bottleneck operates at the smallest resolution and contains dense feature reuse at the deepest level.
 
-2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
+## Decoder and U-shaped skips
 
-### 3.2 Model-specific mathematics
+The decoder upsamples deep features and combines them with encoder features at matching resolutions. This U-Net-style skip connection restores spatial detail lost during downsampling. Decoder blocks then refine the fused representation; some DenseUNet variants use dense blocks in the decoder as well.
 
-Within a dense block, $x_l=H_l([x_0,...,x_(l−1)])$. With growth rate k, channel count increases by k per layer. Decoder fusion may use $D_l=H([E_l,Up(D_(l+1))])$; concatenation retains earlier features for later processing.
+## Output
 
-### 3.3 Segmentation objective
+A final 1×1 convolution maps the decoder feature channels to segmentation classes. The output is a dense per-pixel or per-voxel prediction depending on whether the model is 2D or 3D.
 
-Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+## Important variant warning
 
-## 4. Data preparation
+“DenseUNet” refers to multiple architectures in the literature. Some use dense blocks only in the encoder; others use them in both paths, and some add transition compression or modality-specific branches. The diagram shows a common U-shaped dense-connectivity design, not a universal specification.
 
-1. Split by patient before extracting slices, patches or augmentations.
-2. Verify modality order, image-mask alignment, voxel spacing and label mapping.
-3. Fit intensity normalization on training data only; document clipping, resampling and orientation handling.
-4. Use training-only augmentation; preserve valid label values with nearest-neighbor mask interpolation.
-5. Document patch sampling and foreground/background sampling ratios.
+## Implementation note
 
-## 5. Training and validation
-
-Record optimizer, learning rate, scheduler, batch size, patch size, epochs, loss weights, seed and checkpoint-selection rule. Monitor per-class metrics and inspect empty/small target cases. Never select the final model using test performance.
-
-## 6. Strengths and limitations
-
-Feature reuse and multi-scale skip fusion can help medical segmentation; channel growth increases memory and different papers use different DenseUNet variants, so cite the exact design.
-
-## 7. Evaluation
-
-Report per-class Dice and IoU, sensitivity, specificity, precision and HD95/Hausdorff distance where appropriate. State aggregation level (slice, volume, patient) and handling of absent classes. Include external validation when possible.
-
-## 8. PyTorch implementation checklist
-
-Use Conv2d/Conv3d consistently with the intended dimensionality. Assert input/output shapes and label ranges. Test a tiny batch, overfit a few samples as a debugging check, and verify inverse resampling maps predictions back to original image geometry. Keep preprocessing metadata with each prediction.
-
-## 9. Clinical and research considerations
-
-Check scanner/site domain shift, subgroup performance, calibration and failure cases. Avoid leakage from multiple scans of the same patient. These models are research tools, not autonomous diagnostic systems; clinical deployment requires independent validation and qualified oversight.
-
-## 10. Primary reference
-
-Li et al., H-DenseUNet: Hybrid Densely Connected UNet for Liver and Tumor Segmentation from CT Volumes (2018): https://arxiv.org/abs/1709.07330
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- preprocessing.py — spacing/intensity pipeline
-- dataset.py — patient-level data loader
-- losses.py — segmentation objectives
-- train.py — training
-- evaluate.py — metrics and export
-- config.yaml — complete experiment configuration
-
-> **Status:** This README explains the method and mathematics; it does not claim implementation code, trained weights or clinical validation are included.
+Check `model.py` for dense block depth, growth rate, bottleneck design, transition compression, dimensionality, and skip-fusion method.

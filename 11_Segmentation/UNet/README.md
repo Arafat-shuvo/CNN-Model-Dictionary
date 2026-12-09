@@ -1,76 +1,63 @@
-# U-Net
+# U-Net — Complete Architecture
 
-> **Introduced:** 2015  
-> **Directory:** 11_Segmentation/UNet
+U-Net is an encoder–decoder network for pixel-wise segmentation. The encoder learns context by repeatedly reducing spatial resolution; the decoder restores resolution and combines high-level features with fine-grained encoder features through skip connections.
 
-## 1. Motivation and core idea
+## Architecture diagram
 
-U-Net is an encoder–decoder segmentation network. The contracting path captures context; the expanding path restores spatial detail using skip connections.
+```mermaid
+flowchart TD
+ I["Input image H×W×C"] --> E1["Encoder 1: two 3×3 Conv + ReLU; 64 channels"]
+ E1 --> P1["2×2 MaxPool"]
+ P1 --> E2["Encoder 2: two 3×3 Conv + ReLU; 128"]
+ E2 --> P2["2×2 MaxPool"]
+ P2 --> E3["Encoder 3: two 3×3 Conv + ReLU; 256"]
+ E3 --> P3["2×2 MaxPool"]
+ P3 --> E4["Encoder 4: two 3×3 Conv + ReLU; 512"]
+ E4 --> P4["2×2 MaxPool"]
+ P4 --> B["Bottleneck: two 3×3 Conv + ReLU; 1024"]
+ B --> U4["Upsample / 2×2 transposed Conv"]
+ E4 --> C4["Concatenate skip"]
+ U4 --> C4
+ C4 --> D4["Decoder: two 3×3 Conv + ReLU; 512"]
+ D4 --> U3["Upsample"]
+ E3 --> C3["Concatenate skip"]
+ U3 --> C3
+ C3 --> D3["Decoder: two 3×3 Conv + ReLU; 256"]
+ D3 --> U2["Upsample"]
+ E2 --> C2["Concatenate skip"]
+ U2 --> C2
+ C2 --> D2["Decoder: two 3×3 Conv + ReLU; 128"]
+ D2 --> U1["Upsample"]
+ E1 --> C1["Concatenate skip"]
+ U1 --> C1
+ C1 --> D1["Decoder: two 3×3 Conv + ReLU; 64"]
+ D1 --> OUT["1×1 Conv → class logits / mask"]
+```
 
-## 2. Architecture
+## Encoder: understanding the image
 
-Each encoder level uses two 3×3 convolutions with ReLU then 2×2 max pooling. Decoder upsamples, concatenates the corresponding encoder feature map and applies convolutions. Final 1×1 convolution maps features to class logits.
+Each encoder block typically applies two 3×3 convolutions with ReLU. The first block extracts low-level edges and textures. Later blocks combine these into larger structures and semantic features. A 2×2 max-pooling operation halves height and width between blocks while channel count increases. This expands the receptive field and makes deeper features more context-aware.
 
-The input tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+## Bottleneck
 
-## 3. Mathematical foundations
+The bottom block has the smallest spatial resolution and the largest channel width. It contains two convolutional transformations. Because it sees a large portion of the input through the preceding downsampling path, it encodes global-ish context but has limited fine spatial detail.
 
-### 3.1 Convolution operator
+## Decoder: recovering localization
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
+Each decoder stage upsamples the previous feature map, commonly with a 2×2 transposed convolution that halves channels while doubling height and width. The upsampled tensor is concatenated with the encoder tensor from the same resolution. The encoder skip restores details that pooling may have removed. Two 3×3 convolutions then fuse the coarse semantic representation and fine spatial information.
 
-### 3.2 Model-specific mathematics
+## Output head
 
-For encoder feature E_l and decoder feature D_(l+1), $D_l=Conv([E_l,Up(D_(l+1))])$. Pixel-wise softmax $p_ijc=exp(z_ijc)/Σ_k exp(z_ijk)$. $Dice=2Σpy/(Σp+Σy+ε).$
+A 1×1 convolution maps the final feature channels to the required number of segmentation classes. For binary segmentation this may be one logit channel; for multi-class segmentation it is usually one logit channel per class. Sigmoid or softmax is applied according to the loss and inference setup.
 
-### 3.3 Feature aggregation and nonlinearities
+## Shape example
 
-$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. Concatenation increases channel count, while addition requires compatible shapes.
+For a 256×256 input with four downsampling operations, spatial sizes follow 256 → 128 → 64 → 32 → 16 at the bottleneck, then return through 32 → 64 → 128 → 256. Exact channel counts and padding vary by implementation.
 
-## 4. Loss functions
+## Why the U shape matters
 
-For classification use cross-entropy. For segmentation, Dice loss is $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$; cross-entropy or a weighted combination $L=λL_CE+(1−λ)L_Dice is also common$. Match the objective to the task.
+The encoder captures context but loses spatial detail as it downsamples. The decoder restores resolution. Skip concatenation joins semantic information from deep layers with precise localization from shallow layers, making U-Net effective for boundaries and small structures.
 
-## 5. Training recipe
+## Implementation note
 
-1. Verify labels, image-mask alignment and class mapping.
-2. Split by patient/site/source before creating slices or patches.
-3. Fit normalization on training data only; apply identical preprocessing at validation/test time.
-4. Record optimizer, LR schedule, batch size, epochs, augmentation and seed.
-5. Select checkpoints using validation metrics; never tune on the test set.
-6. Report multiple metrics and computational cost.
-
-## 6. Strengths and limitations
-
-Excellent biomedical segmentation baseline and preserves localization; concatenated skips increase memory, and small datasets require careful augmentation/validation.
-
-## 7. Evaluation metrics
-
-For segmentation: Dice, IoU, sensitivity, specificity, precision, Hausdorff distance and per-class results. For classification: accuracy, macro-F1, ROC-AUC and calibration. State whether metrics are averaged per image, per patient or globally.
-
-## 8. PyTorch implementation checklist
-
-Use torch.nn modules for convolution, normalization, activation, pooling and upsampling. Check tensor dimensions at concatenation/addition points. Add a dummy forward pass, gradient test and deterministic evaluation test. Separate model, dataset, loss, training and evaluation code.
-
-## 9. Applications and model selection
-
-Choose the architecture based on spatial detail, target classes, data volume, annotation quality, GPU memory and inference constraints. Compare against a simple baseline and document preprocessing/postprocessing.
-
-## 10. Reproducibility and responsible use
-
-Avoid patient-level leakage, report external validation when available, inspect failure cases and assess domain shift. Medical segmentation outputs are not clinical diagnoses and require expert review and prospective validation.
-
-## 11. Primary reference
-
-Ronneberger et al., U-Net (2015): https://arxiv.org/abs/1505.04597
-
-## 12. Suggested implementation files
-
-- model.py — network definition
-- train.py — training loop
-- losses.py — task-specific objectives
-- metrics.py — evaluation metrics
-- evaluate.py — validation/test inference
-- config.yaml — reproducible configuration
-
-> **Status:** This README provides theory and equations; it does not claim that implementation code or pretrained weights are present.
+Canonical U-Net diagrams often use valid convolutions and cropped skip tensors; modern implementations commonly use same padding. Check `model.py` for padding, upsampling method, channel schedule, and output activation.

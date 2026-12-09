@@ -1,68 +1,49 @@
-# ResNet-101
+# ResNet101 — Complete Architecture
 
-> **Model family:** 03 ResNet
+ResNet101 follows the same bottleneck-based residual design as ResNet50 but repeats substantially more bottleneck blocks, particularly in its third stage. This creates a deeper feature hierarchy while preserving the same four-stage channel progression.
 
-## 1. Overview and intuition
+## Architecture diagram
 
-ResNet101 is a deep residual convolutional network with 101 learnable layers in its standard configuration. It uses bottleneck residual blocks, typically arranged in stages with block counts [3, 4, 23, 3]. Each bottleneck applies a 1×1 convolution to reduce channel width, a 3×3 convolution to extract spatial features and a final 1×1 convolution to expand channels. The transformed representation is added to an identity or projection shortcut. This design allows a deep hierarchy to be trained while controlling the cost of wide spatial convolutions.
+```mermaid
+flowchart TD
+ A["Input: 224×224×3"] --> STEM["Stem: 7×7 Conv 64, stride 2 + BN + ReLU"]
+ STEM --> MP["3×3 MaxPool, stride 2"]
+ MP --> S1["Stage 1: 3 Bottleneck blocks; 256 channels"]
+ S1 --> S2["Stage 2: 4 Bottleneck blocks; 512 channels"]
+ S2 --> S3["Stage 3: 23 Bottleneck blocks; 1024 channels"]
+ S3 --> S4["Stage 4: 3 Bottleneck blocks; 2048 channels"]
+ S4 --> GAP["Global average pooling"]
+ GAP --> FC["Linear classifier"]
+```
 
-The motivation for ResNet101 is to increase representational depth while avoiding the optimization degradation that can affect very deep plain networks. Residual shortcuts provide a direct path for information and gradients, allowing each block to learn a refinement rather than an entirely new mapping. The bottleneck structure also makes deeper networks more computationally practical than simply stacking many full-width 3×3 convolutions. The resulting backbone is widely used for image classification and as a feature extractor in detection and segmentation systems.
+## Bottleneck block
 
-**Comparison with related models.** Compared with ResNet50, ResNet101 uses more bottleneck blocks and has greater depth, which can improve representation on sufficiently large and varied datasets but increases training and inference cost. Compared with ResNet152, it is shallower and typically cheaper while retaining the same general bottleneck residual principle. Compared with ResNet18/34, it uses bottleneck blocks rather than basic two-convolution blocks and is considerably deeper. Compared with ResNeXt101, standard ResNet101 does not make grouped-convolution cardinality its defining design feature. Compared with VGG19, ResNet101 uses residual paths and bottleneck blocks instead of a plain sequential stack of small convolutions.
+```mermaid
+flowchart LR
+ X["Input x"] --> A["1×1 Conv: channel reduction"]
+ A --> B["BatchNorm + ReLU"]
+ B --> C["3×3 Conv: spatial feature extraction"]
+ C --> D["BatchNorm + ReLU"]
+ D --> E["1×1 Conv: channel expansion"]
+ E --> F["BatchNorm"]
+ X --> SK["Identity / projection shortcut"]
+ F --> ADD["Add residual and shortcut"]
+ SK --> ADD
+ ADD --> OUT["ReLU"]
+```
 
-ResNet101 is useful when a strong deep CNN backbone is needed and compute resources are sufficient. Greater depth is not automatically better for small datasets: overfitting, domain shift and optimization settings can dominate. Compare it with ResNet50 and a lighter baseline under identical data splits, input resolution, pretrained-weight policy and training budget. Report parameter count, FLOPs, latency and memory alongside task metrics.
+The 1×1 reduction controls the width of the expensive spatial operation. The 3×3 convolution learns local spatial features. The 1×1 expansion returns to the block's output channel width. The shortcut carries the input directly or projects it to the correct dimensions. The two paths are added before activation.
 
-## 2. Architecture
-101-layer residual backbone with bottleneck stages [3,4,23,3]; each block uses 1×1 reduction, 3×3 convolution, 1×1 expansion.
+## Stage-by-stage explanation
 
-A CNN input is usually a tensor $X ∈ R^(N×C×H×W)$. Convolutions learn local filters, nonlinearities increase representational power, and downsampling changes spatial resolution. The final head depends on the task: global pooling plus a dense layer for classification, or per-pixel logits for segmentation.
+The stem is a 7×7 stride-2 convolution, BatchNorm, ReLU, and 3×3 stride-2 max-pooling. The residual stages use bottleneck counts of 3, 4, 23, and 3. Their output channel widths are 256, 512, 1024, and 2048. The first block in a stage performs any required spatial downsampling and channel projection; the other blocks preserve the stage shape.
 
-## 3. Mathematical foundations
+The third stage is especially deep, with 23 bottleneck blocks. This allows many successive transformations at the same spatial scale before the final stage. Global average pooling converts the final feature map into a vector, and a fully connected layer produces class logits.
 
-### 2-D convolution
-~~~text
-$Y[i,j,o] = b[o] + Σ_c Σ_u Σ_v K[u,v,c,o] X[iS+u−P,jS+v−P,c]$
-$H_out = floor((H+2P−K_h)/S)+1$
-$W_out = floor((W+2P−K_w)/S)+1$
-~~~
-Here S is stride, P padding, K kernel size, c input channel and o output channel. Deep-learning libraries generally implement cross-correlation (the kernel is not flipped).
+## ResNet101 versus ResNet50
 
-### Architecture-specific equation
-~~~text
-$F(x)=W3*σ(W2*σ(W1*x))$; $y=F(x)+x$, or F(x)+W_sx when shapes differ.
-~~~
+The bottleneck structure and channel schedule are shared. The main change is the number of repeated blocks: ResNet101 has a much deeper third stage. This increases representational depth and resource requirements, but the residual shortcuts help optimization in the deeper stack.
 
-### Classification objective
-~~~text
-$p_k = exp(z_k)/Σ_j exp(z_j)$
-$L_CE = −(1/N)Σ_nΣ_k y[n,k] log(p[n,k])$
-~~~
-For segmentation, compute the objective over pixels. Dice, IoU, focal or class-weighted cross-entropy can help with imbalance; state the exact formula and reduction used.
+## Implementation note
 
-## 4. Why the architecture works
-Deep feature hierarchy; high compute and memory. Use pretrained weights for smaller datasets.
-
-## 5. Strengths and limitations
-- **Strength:** established design principle and useful research baseline.
-- **Limitation:** accuracy depends on data quality, preprocessing, optimization, regularization and compute.
-- **Trade-offs:** compare parameter count, FLOPs, inference latency, peak memory and predictive quality.
-
-## 6. Implementation checklist
-1. Define input channels, spatial size and output classes.
-2. Verify every intermediate tensor shape with a dummy batch.
-3. Match normalization to pretrained weights when using transfer learning.
-4. Split data before augmentation; prevent patient/subject leakage.
-5. Save configuration, random seed, optimizer, scheduler and best validation checkpoint.
-6. Use nearest-neighbor interpolation for discrete segmentation masks.
-
-## 7. Evaluation protocol
-For classification report accuracy, balanced accuracy, macro-F1, AUROC and confusion matrix. For segmentation report Dice, IoU, sensitivity, specificity and per-class metrics. Use multiple seeds and report mean ± standard deviation; keep the test set untouched until final evaluation.
-
-## 8. Reference
-He et al., Deep Residual Learning for Image Recognition, CVPR 2016.
-
-## 9. Further study
-Read the original paper and compare the canonical architecture with the implementation in this folder. Useful PyTorch modules include Conv2d, BatchNorm2d, LayerNorm, MaxPool2d, AdaptiveAvgPool2d and CrossEntropyLoss.
-
----
-*This is a theory and mathematics guide. Check the accompanying source code for the exact implementation variant and configuration.*
+This is the common ImageNet ResNet101 layout with bottleneck expansion factor 4. Verify downsampling stride placement and normalization details in the implementation.

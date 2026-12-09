@@ -1,72 +1,49 @@
-# V-Net
+# V-Net — Complete Volumetric Segmentation Architecture
 
-> **Introduced:** 2016  
-> **Directory:** 13_Medical_Image_Analysis/VNet
+V-Net is a fully convolutional 3D encoder–decoder for volumetric medical-image segmentation. It uses residual learning within its convolutional stages and was designed to segment 3D structures while addressing foreground/background imbalance.
 
-## 1. Motivation and core idea
+## Architecture diagram
 
-V-Net is a volumetric fully convolutional network for 3D medical image segmentation, originally developed for prostate MRI.
+```mermaid
+flowchart TD
+ I["Input 3D volume"] --> IN["Initial 3D convolution block"]
+ IN --> D1["Downsampling residual stage"]
+ D1 --> D2["Deeper residual stage"]
+ D2 --> D3["Deeper residual stage"]
+ D3 --> BOT["Deepest 3D residual stage"]
+ BOT --> U3["Transposed 3D convolution / upsample"]
+ D3 --> SK3["Combine encoder and decoder features"]
+ U3 --> SK3
+ SK3 --> U2["Residual decoder stage"]
+ D2 --> SK2["Combine skip features"]
+ U2 --> SK2
+ SK2 --> U1["Residual decoder stage"]
+ D1 --> SK1["Combine skip features"]
+ U1 --> SK1
+ SK1 --> U0["Final decoder stage"]
+ U0 --> OUT["1×1×1 Conv → voxel-wise segmentation"]
+```
 
-## 2. Architecture and data flow
+## Residual convolution stage
 
-Encoder and decoder use 3D convolutions with residual-style blocks; downsampling/upsampling changes spatial resolution and skip connections transfer fine details. The original work used a Dice-based objective.
+A V-Net stage applies multiple 3D convolutions to extract volumetric features. The transformed features are combined with a shortcut from the stage input. If the channel count changes, a projection aligns the shortcut dimensions. The residual addition helps information and gradients pass through deeper 3D stacks.
 
-Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+## Encoder path
 
-## 3. Mathematical foundations
+The encoder begins with 3D convolutions at the input resolution. Downsampling stages reduce depth, height, and width while increasing the number of feature channels. This creates progressively larger receptive fields and encodes broader anatomical context. V-Net variants may use strided convolutions for downsampling rather than relying only on pooling.
 
-### 3.1 Convolution
+## Decoder path and skip fusion
 
-2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
+The decoder uses transposed 3D convolutions or upsampling to restore spatial resolution. At corresponding scales, encoder information is combined with decoder features. The original V-Net design uses feature combination across the contracting and expanding paths; exact concatenation/addition choices depend on implementation. Decoder convolutions refine the fused features into a dense volumetric representation.
 
-### 3.2 Model-specific mathematics
+## Output and Dice objective
 
-For binary foreground, Dice coefficient $D=2|P∩G|/(|P|+|G|)$. V-Net optimizes a differentiable Dice objective; one common form $L_D=1−(2Σ_i p_i g_i+ε)/(Σ_i p_i²+Σ_i g_i²+ε)$. Residual block $y=F(x)+x.$
+A final 1×1×1 convolution maps the last feature tensor to voxel-wise class scores. The original V-Net introduced a Dice-based objective to address severe foreground/background imbalance common in medical segmentation. Dice directly measures overlap between predicted and reference foreground regions, rather than allowing the large background class to dominate a simple pixel-wise objective.
 
-### 3.3 Segmentation objective
+## V-Net versus 3D U-Net
 
-Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+Both use a 3D encoder–decoder and multi-scale feature fusion. V-Net emphasizes residual convolutional stages and a volumetric design with a Dice-based training objective. 3D U-Net is the more general U-shaped 3D formulation and can use a range of convolution blocks and losses.
 
-## 4. Data preparation
+## Implementation note
 
-1. Split by patient before extracting slices, patches or augmentations.
-2. Verify modality order, image-mask alignment, voxel spacing and label mapping.
-3. Fit intensity normalization on training data only; document clipping, resampling and orientation handling.
-4. Use training-only augmentation; preserve valid label values with nearest-neighbor mask interpolation.
-5. Document patch sampling and foreground/background sampling ratios.
-
-## 5. Training and validation
-
-Record optimizer, learning rate, scheduler, batch size, patch size, epochs, loss weights, seed and checkpoint-selection rule. Monitor per-class metrics and inspect empty/small target cases. Never select the final model using test performance.
-
-## 6. Strengths and limitations
-
-Designed for volumetric segmentation and foreground overlap optimization; 3D memory/computation are substantial and exact implementations vary.
-
-## 7. Evaluation
-
-Report per-class Dice and IoU, sensitivity, specificity, precision and HD95/Hausdorff distance where appropriate. State aggregation level (slice, volume, patient) and handling of absent classes. Include external validation when possible.
-
-## 8. PyTorch implementation checklist
-
-Use Conv2d/Conv3d consistently with the intended dimensionality. Assert input/output shapes and label ranges. Test a tiny batch, overfit a few samples as a debugging check, and verify inverse resampling maps predictions back to original image geometry. Keep preprocessing metadata with each prediction.
-
-## 9. Clinical and research considerations
-
-Check scanner/site domain shift, subgroup performance, calibration and failure cases. Avoid leakage from multiple scans of the same patient. These models are research tools, not autonomous diagnostic systems; clinical deployment requires independent validation and qualified oversight.
-
-## 10. Primary reference
-
-Milletari et al., V-Net: Fully Convolutional Neural Networks for Volumetric Medical Image Segmentation (2016): https://arxiv.org/abs/1606.04797
-
-## 11. Suggested implementation files
-
-- model.py — architecture
-- preprocessing.py — spacing/intensity pipeline
-- dataset.py — patient-level data loader
-- losses.py — segmentation objectives
-- train.py — training
-- evaluate.py — metrics and export
-- config.yaml — complete experiment configuration
-
-> **Status:** This README explains the method and mathematics; it does not claim implementation code, trained weights or clinical validation are included.
+V-Net has several reimplementations. Residual stage depths, downsampling operators, feature fusion, normalization, and loss are not universal. Inspect `model.py` and the training code for the exact implementation.
