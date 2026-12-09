@@ -11,25 +11,25 @@ The Inception idea processes a feature map with parallel filters of different re
 
 Typical block: parallel 1×1, 1×1→3×3, 1×1→5×5 and 3×3 max-pool→1×1 branches; concatenate channels. GoogLeNet stacks Inception modules and uses global average pooling; auxiliary classifiers assist training in the original network.
 
-The input image tensor is X∈R^(B×C×H×W). Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+The input image tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution operator
 
-Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]. Output size: floor((N+2P−D(K−1)−1)/S+1).
+$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
 
 ### 3.2 Model-specific mathematics
 
-If branch outputs are F1(X),...,Fm(X), output Y=Concat_c(F1(X),...,Fm(X)). A 1×1 projection maps C_in→C_mid and costs H·W·C_in·C_mid rather than applying a large spatial kernel at full width. Concatenation preserves multi-scale responses.
+If branch outputs are F1(X),...,Fm(X), output $Y=Concat_c(F1(X),...,Fm(X))$. A 1×1 projection maps C_in→C_mid and costs H·W·C_in·C_mid rather than applying a large spatial kernel at full width. Concatenation preserves multi-scale responses.
 
 ### 3.3 Feature aggregation and nonlinearities
 
-ReLU(x)=max(0,x); GELU(x)=xΦ(x). Concatenation joins channels and addition combines aligned tensors elementwise. These operations are not interchangeable: concatenation increases channel count, while addition requires compatible shapes.
+$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. These operations are not interchangeable: concatenation increases channel count, while addition requires compatible shapes.
 
 ## 4. Loss functions
 
-For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy, or a weighted combination L=λL_CE+(1−λ)L_Dice. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
+For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy, or a weighted combination L=λL_CE+(1−λ)L_Dice$. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
 
 ## 5. Training recipe
 
