@@ -1,76 +1,37 @@
-# DenseNet
+# 05. DenseNet Architectures
 
-> **Introduced:** 2016  
-> **Directory:** 05_DenseNet
+> Family variants: DenseNet-121 · DenseNet-169 · DenseNet-201 · DenseNet-264
 
-## 1. Motivation and core idea
+## Overview
+DenseNet connects each layer to the feature maps produced by all earlier layers in the same dense block. It uses **concatenation**, not residual addition, to encourage feature reuse and information flow.
 
-DenseNet connects each layer to every later layer within a dense block, encouraging feature reuse and direct gradient flow.
+## Variant comparison
 
-## 2. Architecture
+| Variant | Depth | Relative capacity / cost | Practical note |
+|---|---:|---|---|
+| **DenseNet-121** | 121 | Lowest among these common variants | Practical transfer-learning starting point |
+| **DenseNet-169** | 169 | Higher | More depth and computation |
+| **DenseNet-201** | 201 | Higher still | Useful when extra capacity helps |
+| **DenseNet-264** | 264 | Highest | Heavy; needs sufficient resources |
 
-A dense block has L layers; each layer receives concatenated outputs of all preceding layers. Transition layers use batch normalization, 1×1 convolution and average pooling to compress/downsample. Common variants: DenseNet-121/169/201.
+Exact parameter count and runtime depend on implementation and classifier configuration.
 
-The input image tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+## How dense connections work
+Layer l receives the concatenation of all previous feature maps: x_l = H_l([x_0, x_1, ..., x_(l-1)]). Each layer adds a small number of channels, called the **growth rate**. Transition layers typically use batch normalization, 1×1 convolution and average pooling to reduce channels and spatial size.
 
-## 3. Mathematical foundations
+## Strengths and limitations
+**Strengths:** feature reuse, direct information flow and often good parameter efficiency relative to depth.
 
-### 3.1 Convolution operator
+**Limitations:** concatenated activations can consume substantial memory. Repeated concatenation may also affect runtime depending on hardware and implementation.
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
+## Choosing a variant
+Start with DenseNet-121. Move to 169 or 201 only if validation results justify the extra cost. A deeper model is not automatically better, especially with small datasets.
 
-### 3.2 Model-specific mathematics
+## Experiment checklist
+Keep preprocessing, split and pretrained-weight policy consistent. Report accuracy, macro-F1, parameter count, inference latency and peak memory. For medical datasets, split by patient before extracting slices or patches.
 
-$x_l=H_l([x_0,x_1,...,x_(l−1)])$, where [.] denotes channel concatenation. If each layer adds growth rate k channels, $C_l=C_0+k·l$. A compression factor θ gives $C_out=floor(θC_in) at transitions.$
+## Repository implementation
+This directory provides model.py. Check its constructor to identify the exact configuration exposed here; the table describes common family variants.
 
-### 3.3 Feature aggregation and nonlinearities
-
-$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. These operations are not interchangeable: concatenation increases channel count, while addition requires compatible shapes.
-
-## 4. Loss functions
-
-For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy$, or a weighted combination $L=λL_CE+(1−λ)L_Dice$. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
-
-## 5. Training recipe
-
-1. Verify labels, image-mask alignment and class mapping.
-2. Split by patient/site/source before creating slices or patches.
-3. Fit normalization on training data only; apply identical preprocessing at validation and test time.
-4. Record optimizer, LR schedule, batch size, epochs, augmentation and seed.
-5. Select checkpoints using validation metrics; never tune on the test set.
-6. Report multiple metrics and computational cost.
-
-## 6. Strengths and limitations
-
-Feature reuse and parameter efficiency; concatenated activations consume memory and can make implementation slower without memory-efficient kernels.
-
-## 7. Evaluation metrics
-
-For segmentation: Dice, IoU, sensitivity, specificity, precision, Hausdorff distance and per-class results. For classification: accuracy, macro-F1, ROC-AUC and calibration. For detection: mAP with explicit IoU thresholds. State whether metrics are averaged per image, per patient or globally.
-
-## 8. PyTorch implementation checklist
-
-Use torch.nn modules for convolution, normalization, activation, pooling and upsampling. Check all tensor dimensions at concatenation/addition points. Add a dummy forward pass, gradient test and deterministic evaluation test. Separate model, dataset, loss, training and evaluation code.
-
-## 9. Applications and model selection
-
-Choose the architecture based on spatial detail, target classes, data volume, annotation quality, GPU memory and inference constraints. Compare against a simple baseline and document all preprocessing and postprocessing.
-
-## 10. Reproducibility and responsible use
-
-Avoid patient-level leakage, report external validation when available, inspect failure cases and assess domain shift. Medical segmentation outputs are not clinical diagnoses and require expert review and prospective validation.
-
-## 11. Primary reference
-
-Huang et al., Densely Connected Convolutional Networks (2016): https://arxiv.org/abs/1608.06993
-
-## 12. Suggested implementation files
-
-- model.py — network definition
-- train.py — training loop
-- losses.py — task-specific objectives
-- metrics.py — evaluation metrics
-- evaluate.py — validation/test inference
-- config.yaml — reproducible configuration
-
-> **Status:** This README provides theory and equations; it does not claim that implementation code or pretrained weights are present.
+## Reference
+Huang et al., *Densely Connected Convolutional Networks* (2017).
