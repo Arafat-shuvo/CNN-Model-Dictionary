@@ -3,7 +3,14 @@
 > **Model family:** 03 ResNet
 
 ## 1. Overview and intuition
-101-layer residual backbone with bottleneck stages [3,4,23,3]; each block uses 1×1 reduction, 3×3 convolution, 1×1 expansion.
+
+ResNet101 is a deep residual convolutional network with 101 learnable layers in its standard configuration. It uses bottleneck residual blocks, typically arranged in stages with block counts [3, 4, 23, 3]. Each bottleneck applies a 1×1 convolution to reduce channel width, a 3×3 convolution to extract spatial features and a final 1×1 convolution to expand channels. The transformed representation is added to an identity or projection shortcut. This design allows a deep hierarchy to be trained while controlling the cost of wide spatial convolutions.
+
+The motivation for ResNet101 is to increase representational depth while avoiding the optimization degradation that can affect very deep plain networks. Residual shortcuts provide a direct path for information and gradients, allowing each block to learn a refinement rather than an entirely new mapping. The bottleneck structure also makes deeper networks more computationally practical than simply stacking many full-width 3×3 convolutions. The resulting backbone is widely used for image classification and as a feature extractor in detection and segmentation systems.
+
+**Comparison with related models.** Compared with ResNet50, ResNet101 uses more bottleneck blocks and has greater depth, which can improve representation on sufficiently large and varied datasets but increases training and inference cost. Compared with ResNet152, it is shallower and typically cheaper while retaining the same general bottleneck residual principle. Compared with ResNet18/34, it uses bottleneck blocks rather than basic two-convolution blocks and is considerably deeper. Compared with ResNeXt101, standard ResNet101 does not make grouped-convolution cardinality its defining design feature. Compared with VGG19, ResNet101 uses residual paths and bottleneck blocks instead of a plain sequential stack of small convolutions.
+
+ResNet101 is useful when a strong deep CNN backbone is needed and compute resources are sufficient. Greater depth is not automatically better for small datasets: overfitting, domain shift and optimization settings can dominate. Compare it with ResNet50 and a lighter baseline under identical data splits, input resolution, pretrained-weight policy and training budget. Report parameter count, FLOPs, latency and memory alongside task metrics.
 
 ## 2. Architecture
 101-layer residual backbone with bottleneck stages [3,4,23,3]; each block uses 1×1 reduction, 3×3 convolution, 1×1 expansion.
