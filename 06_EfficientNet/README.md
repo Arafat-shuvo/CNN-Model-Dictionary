@@ -1,76 +1,36 @@
-# EfficientNet
+# 06. EfficientNet Architectures
 
-> **Introduced:** 2019  
-> **Directory:** 06_EfficientNet
+> Family: EfficientNet B0–B7 · EfficientNetV2
 
-## 1. Motivation and core idea
+## Overview
+EfficientNet balances network depth, width and input resolution using **compound scaling**. Instead of making a model deeper or wider in isolation, it scales all three dimensions together.
 
-EfficientNet scales network depth, width and input resolution together using compound scaling to balance accuracy and computational cost.
+## Variant comparison
 
-## 2. Architecture
+| Variant | Relative size | Typical role | Trade-off |
+|---|---|---|---|
+| **B0** | Smallest baseline | Efficient starting point | Lower capacity than larger variants |
+| **B1–B3** | Gradually larger | Moderate accuracy/compute needs | Increasing memory and latency |
+| **B4–B5** | Large | Higher-capacity classification | Requires more compute and larger inputs |
+| **B6–B7** | Very large | High-resource settings | Expensive training and inference |
+| **EfficientNetV2** | Redesigned family | Faster training in many settings | Different block/stage design; not simply another B-size |
 
-A mobile inverted bottleneck (MBConv) backbone with depthwise convolution, squeeze-and-excitation and skip connections where shapes permit. B0 is the baseline; B1–B7 apply compound scaling.
+## Core building blocks
+EfficientNet commonly uses **MBConv** blocks: channel expansion → depthwise convolution → squeeze-and-excitation channel recalibration → projection. Some blocks include a skip connection when shapes allow it. EfficientNetV2 also uses fused-MBConv in parts of the network.
 
-The input image tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+Compound scaling is commonly expressed as depth = α^φ, width = β^φ and resolution = γ^φ, with coefficients selected under a compute constraint.
 
-## 3. Mathematical foundations
+## When to use
+- Start with **B0** when compute is limited or you need a quick baseline.
+- Try **B1–B3** for a moderate increase in capacity.
+- Consider **B4+** only when data, resolution and GPU memory support it.
+- Consider **EfficientNetV2** when training speed and its updated block design are important.
 
-### 3.1 Convolution operator
+## Important caution
+Higher model size does not guarantee better validation performance. Resolution, augmentation, learning-rate schedule, pretrained weights and dataset size all matter.
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
+## Repository implementation
+This folder has model.py. Inspect it to confirm the exact variant and constructor available; the family table does not imply every variant is implemented.
 
-### 3.2 Model-specific mathematics
-
-Compound scaling: depth $d=α^φ, width w=β^φ, resolution r=γ^φ, subject to α·β²·γ²≈2 and α,β,γ≥1$. MBConv expands channels, applies depthwise convolution, projects back, and may use SE channel gates.
-
-### 3.3 Feature aggregation and nonlinearities
-
-$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. These operations are not interchangeable: concatenation increases channel count, while addition requires compatible shapes.
-
-## 4. Loss functions
-
-For classification use cross-entropy. For binary/multiclass segmentation, common choices include Dice loss $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε), cross-entropy$, or a weighted combination $L=λL_CE+(1−λ)L_Dice$. For detection use classification, box-regression and objectness terms appropriate to the detector. Match the objective to the task.
-
-## 5. Training recipe
-
-1. Verify labels, image-mask alignment and class mapping.
-2. Split by patient/site/source before creating slices or patches.
-3. Fit normalization on training data only; apply identical preprocessing at validation and test time.
-4. Record optimizer, LR schedule, batch size, epochs, augmentation and seed.
-5. Select checkpoints using validation metrics; never tune on the test set.
-6. Report multiple metrics and computational cost.
-
-## 6. Strengths and limitations
-
-Strong accuracy/efficiency trade-off and useful pretrained models; resolution and memory demands rise quickly in larger variants, and training recipe matters.
-
-## 7. Evaluation metrics
-
-For segmentation: Dice, IoU, sensitivity, specificity, precision, Hausdorff distance and per-class results. For classification: accuracy, macro-F1, ROC-AUC and calibration. For detection: mAP with explicit IoU thresholds. State whether metrics are averaged per image, per patient or globally.
-
-## 8. PyTorch implementation checklist
-
-Use torch.nn modules for convolution, normalization, activation, pooling and upsampling. Check all tensor dimensions at concatenation/addition points. Add a dummy forward pass, gradient test and deterministic evaluation test. Separate model, dataset, loss, training and evaluation code.
-
-## 9. Applications and model selection
-
-Choose the architecture based on spatial detail, target classes, data volume, annotation quality, GPU memory and inference constraints. Compare against a simple baseline and document all preprocessing and postprocessing.
-
-## 10. Reproducibility and responsible use
-
-Avoid patient-level leakage, report external validation when available, inspect failure cases and assess domain shift. Medical segmentation outputs are not clinical diagnoses and require expert review and prospective validation.
-
-## 11. Primary reference
-
-Tan & Le, EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks (2019): https://arxiv.org/abs/1905.11946
-
-## 12. Suggested implementation files
-
-- model.py — network definition
-- train.py — training loop
-- losses.py — task-specific objectives
-- metrics.py — evaluation metrics
-- evaluate.py — validation/test inference
-- config.yaml — reproducible configuration
-
-> **Status:** This README provides theory and equations; it does not claim that implementation code or pretrained weights are present.
+## Reference
+Tan & Le, *EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks* (2019).
