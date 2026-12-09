@@ -348,9 +348,9 @@ class UNetPlusPlus(UNet):
     def __init__(self, in_channels=1, num_classes=2, base_channels=32):
         super().__init__(in_channels, num_classes, base_channels)
         c=base_channels
-        self.x0_1=ConvBlock2D(c+c, c)
-        self.x1_1=ConvBlock2D(c*2+c*2, c*2)
-        self.x2_1=ConvBlock2D(c*4+c*4, c*4)
+        self.x0_1=ConvBlock2D(c*3, c)
+        self.x1_1=ConvBlock2D(c*6, c*2)
+        self.x2_1=ConvBlock2D(c*12, c*4)
         self.x0_2=ConvBlock2D(c*4, c)
         self.x1_2=ConvBlock2D(c*4+c*4, c*2)
         self.x0_3=ConvBlock2D(c*5, c)
