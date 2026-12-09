@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-An AlexNet-style CNN refined using visualization of intermediate feature maps and deconvolutional-network analysis.
+ZFNet is a convolutional architecture that developed from the AlexNet family and is especially important because it connected network design with visualization of learned features. By inspecting what intermediate convolutional layers responded to, its authors identified that the early layers of AlexNet could discard too much spatial information. ZFNet modified the first convolutional layer's filter size and stride, allowing finer image details to survive into later feature-processing stages.
+
+The motivation was to understand not only whether a deep CNN achieved high classification accuracy, but also why its internal representation behaved as it did. Visualization revealed that large early filters and aggressive downsampling could make feature maps coarse. A smaller first-layer filter and a less aggressive stride preserve more spatial detail, which can help the network represent edges, textures and object boundaries before deeper layers combine them into higher-level patterns. ZFNet retained the general convolutional-classification pipeline while refining the early feature extraction stage.
+
+**Comparison with related models.** Compared with AlexNet, ZFNet is a targeted refinement rather than a completely different family: it keeps a similar overall design but changes early-layer sampling to preserve information. Compared with VGG, ZFNet does not replace the architecture with a repeated stack of small 3×3 filters; VGG pursues depth and uniformity, while ZFNet focuses on improving the early convolutional representation. Compared with ResNet, ZFNet lacks identity shortcut connections, so it does not directly address optimization difficulties caused by very deep networks.
+
+ZFNet is useful when studying feature visualization, receptive fields and the effect of stride and kernel size. It is less commonly selected as a production backbone today because later architectures offer stronger accuracy, training stability or computational efficiency. Its lasting value is methodological: inspect intermediate representations and use evidence from them to guide architecture changes.
 
 ## 2. Architecture and data flow
 
