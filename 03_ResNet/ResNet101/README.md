@@ -1,76 +1,61 @@
 # ResNet-101
 
-> **Introduced:** 2015  
-> **Folder:** 03_ResNet/ResNet101
+> **Model family:** 03 ResNet
 
-## 1. Overview and motivation
+## 1. Overview and intuition
+101-layer residual backbone with bottleneck stages [3,4,23,3]; each block uses 1×1 reduction, 3×3 convolution, 1×1 expansion.
 
-A deeper bottleneck residual network with 101 layers, designed for stronger hierarchical feature representation.
+## 2. Architecture
+101-layer residual backbone with bottleneck stages [3,4,23,3]; each block uses 1×1 reduction, 3×3 convolution, 1×1 expansion.
 
-## 2. Architecture and data flow
-
-Four stages use [3,4,23,3] bottleneck blocks with expansion factor 4; global average pooling and classification head in the standard classifier.
-
-A CNN input is commonly X ∈ R^(B×C×H×W): batch, channels, height and width. Early layers learn edges/textures; deeper layers combine them into semantic patterns. Exact tensor sizes depend on padding, stride, dilation and pooling.
+A CNN input is usually a tensor X ∈ R^(N×C×H×W). Convolutions learn local filters, nonlinearities increase representational power, and downsampling changes spatial resolution. The final head depends on the task: global pooling plus a dense layer for classification, or per-pixel logits for segmentation.
 
 ## 3. Mathematical foundations
 
-### 3.1 Convolution
+### 2-D convolution
+~~~text
+Y[i,j,o] = b[o] + Σ_c Σ_u Σ_v K[u,v,c,o] X[iS+u−P,jS+v−P,c]
+H_out = floor((H+2P−K_h)/S)+1
+W_out = floor((W+2P−K_w)/S)+1
+~~~
+Here S is stride, P padding, K kernel size, c input channel and o output channel. Deep-learning libraries generally implement cross-correlation (the kernel is not flipped).
 
-Y[k,i,j] = b[k] + Σ(c,u,v) W[k,c,u,v] X[c, iS+uD−P, jS+vD−P].
+### Architecture-specific equation
+~~~text
+F(x)=W3*σ(W2*σ(W1*x)); y=F(x)+x, or F(x)+W_sx when shapes differ.
+~~~
 
-Here W is a learnable kernel, b is bias, S stride, D dilation and P padding. Output size per axis is floor((N+2P−D(K−1)−1)/S+1).
+### Classification objective
+~~~text
+p_k = exp(z_k)/Σ_j exp(z_j)
+L_CE = −(1/N)Σ_nΣ_k y[n,k] log(p[n,k])
+~~~
+For segmentation, compute the objective over pixels. Dice, IoU, focal or class-weighted cross-entropy can help with imbalance; state the exact formula and reduction used.
 
-### 3.2 Model-specific principle
+## 4. Why the architecture works
+Deep feature hierarchy; high compute and memory. Use pretrained weights for smaller datasets.
 
-Residual mapping y=F(x)+x; bottleneck transforms C→C/4→C/4→4C. Depth increases composition of nonlinear residual functions while shortcuts preserve information and gradient flow.
+## 5. Strengths and limitations
+- **Strength:** established design principle and useful research baseline.
+- **Limitation:** accuracy depends on data quality, preprocessing, optimization, regularization and compute.
+- **Trade-offs:** compare parameter count, FLOPs, inference latency, peak memory and predictive quality.
 
-### 3.3 Activation and normalization
+## 6. Implementation checklist
+1. Define input channels, spatial size and output classes.
+2. Verify every intermediate tensor shape with a dummy batch.
+3. Match normalization to pretrained weights when using transfer learning.
+4. Split data before augmentation; prevent patient/subject leakage.
+5. Save configuration, random seed, optimizer, scheduler and best validation checkpoint.
+6. Use nearest-neighbor interpolation for discrete segmentation masks.
 
-ReLU(x)=max(0,x). Batch normalization: x̂=(x−μ_B)/sqrt(σ²_B+ε), then y=γx̂+β. These operations introduce non-linearity and can stabilize optimization.
+## 7. Evaluation protocol
+For classification report accuracy, balanced accuracy, macro-F1, AUROC and confusion matrix. For segmentation report Dice, IoU, sensitivity, specificity and per-class metrics. Use multiple seeds and report mean ± standard deviation; keep the test set untouched until final evaluation.
 
-## 4. Training objective
+## 8. Reference
+He et al., Deep Residual Learning for Image Recognition, CVPR 2016.
 
-For single-label classification, cross-entropy is L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c], where p=softmax(z). For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
+## 9. Further study
+Read the original paper and compare the canonical architecture with the implementation in this folder. Useful PyTorch modules include Conv2d, BatchNorm2d, LayerNorm, MaxPool2d, AdaptiveAvgPool2d and CrossEntropyLoss.
 
-## 5. Training workflow
-
-1. Split data at the correct independent unit (patient/person/video/site when applicable).
-2. Apply consistent resizing/cropping; calculate normalization statistics on training data only.
-3. Initialize from scratch or document the pretrained checkpoint.
-4. Record optimizer, learning rate, batch size, scheduler, epochs and random seed.
-5. Monitor validation metrics and avoid tuning against the test set.
-6. Evaluate on a held-out test set; report repeated-seed variation where feasible.
-
-## 6. Strengths and limitations
-
-Powerful backbone for dense prediction and transfer learning; substantially higher training/inference cost than ResNet50.
-
-## 7. Evaluation
-
-For classification report accuracy, macro-F1, per-class precision/recall, confusion matrix and ROC-AUC where appropriate. For segmentation report Dice, IoU, sensitivity and Hausdorff distance; for detection report mAP at stated IoU thresholds. Include parameter count, FLOPs, latency, input size and hardware for fair comparisons.
-
-## 8. PyTorch implementation guide
-
-Build the network from torch.nn convolution, activation, normalization, pooling, feature blocks and a task-specific head. Keep model definition separate from the training loop. Test tensor shapes with a dummy batch and verify gradients before long training. Record framework and CUDA versions.
-
-## 9. Practical use
-
-Choose this model when its accuracy/complexity trade-off matches the dataset size, image resolution, compute budget and target task. Compare it with a simpler baseline and a current strong baseline; historical importance does not guarantee best performance today.
-
-## 10. Limitations and responsible use
-
-Benchmark performance alone does not establish generalization. Check class imbalance, domain shift, calibration, subgroup performance and data leakage. Medical predictions are research support only and require external validation and qualified clinical oversight.
-
-## 11. Original reference
-
-He et al. (2015): https://arxiv.org/abs/1512.03385
-
-## 12. Suggested files
-
-- model.py — architecture definition
-- train.py — reproducible training entry point
-- evaluate.py — inference and metrics
-- config.yaml — experiment settings
-
-> **Implementation status:** This document explains the model. It does not claim that code, pretrained weights or benchmark results are already included.
+---
+*This is a theory and mathematics guide. Check the accompanying source code for the exact implementation variant and configuration.*
