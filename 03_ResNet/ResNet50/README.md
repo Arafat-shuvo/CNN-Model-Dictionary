@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-A 50-layer residual network using bottleneck blocks to increase depth efficiently.
+ResNet50 is a 50-layer Residual Network that uses bottleneck residual blocks to build a deep feature hierarchy. A standard bottleneck block applies a 1×1 convolution to reduce channel dimensionality, a 3×3 convolution to process spatial information, and a final 1×1 convolution to expand channels. The transformed signal is added to an identity or projection shortcut. This structure enables substantial depth without making every convolution operate on the widest channel representation.
+
+The motivation is to make very deep CNNs trainable and computationally manageable. Residual learning gives the network a direct information and gradient path, while bottleneck blocks reduce the cost of the central spatial convolution. The architecture progressively downsamples feature maps and increases channel capacity, making it effective as a general-purpose visual backbone for classification and as an encoder for detection or segmentation systems.
+
+**Comparison with related models.** Compared with ResNet18 and ResNet34, ResNet50 is deeper and uses bottleneck blocks rather than basic blocks, generally providing higher representational capacity at greater computational cost. Compared with VGG16/19, ResNet50 uses shortcut connections and a more parameter-conscious block design rather than a plain stack of convolutions. Compared with ResNeXt, ResNet50's bottleneck transformation is not explicitly split into multiple parallel groups; ResNeXt adds cardinality through grouped transformations. Compared with DenseNet, ResNet combines the block input and output by addition, while DenseNet concatenates feature maps across layers.
+
+ResNet50 is a common transfer-learning baseline and a strong encoder for many vision tasks. For small datasets, carefully controlled fine-tuning is important to avoid overfitting. For edge deployment, compare its latency and memory footprint against MobileNet or EfficientNet rather than relying on parameter count alone.
 
 ## 2. Architecture and data flow
 
