@@ -27,7 +27,7 @@ Basic block: $y=F(x,W)+x$. If dimensions differ, use projection $y=F(x)+W_s x$. 
 
 ### 3.3 Activation and normalization
 
-$ReLU(x)=max(0,x)$. Batch normalization: x̂=(x−μ_B)/sqrt(σ²_B+ε), then $y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
+$ReLU(x)=max(0,x)$. Batch normalization: $x̂=(x−μ_B)/sqrt(σ²_B+ε), then y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
 
 ## 4. Training objective
 
