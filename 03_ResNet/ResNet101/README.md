@@ -22,7 +22,7 @@ Here S is stride, P padding, K kernel size, c input channel and o output channel
 
 ### Architecture-specific equation
 ~~~text
-$F(x)=W3*σ(W2*σ(W1*x))$; $y=F(x)+x, or F(x)+W_sx when shapes differ.$
+$F(x)=W3*σ(W2*σ(W1*x))$; $y=F(x)+x$, or F(x)+W_sx when shapes differ.
 ~~~
 
 ### Classification objective
