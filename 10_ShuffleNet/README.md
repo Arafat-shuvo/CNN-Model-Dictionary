@@ -1,76 +1,31 @@
-# ShuffleNet
+# 10. ShuffleNet Architectures
 
-> **Introduced:** 2017  
-> **Directory:** 10_ShuffleNet
+> Family: ShuffleNet V1 · ShuffleNet V2
 
-## 1. Motivation and core idea
+## Overview
+ShuffleNet targets devices with limited compute. It uses grouped pointwise convolution to reduce operations and **channel shuffle** to let information move between channel groups.
 
-ShuffleNet is designed for very low-compute devices using pointwise group convolution and channel shuffle to enable information exchange between channel groups.
+## Version comparison
 
-## 2. Architecture
+| Version | Main idea | Block design | Practical trade-off |
+|---|---|---|---|
+| **ShuffleNet V1** (2017) | Grouped 1×1 convolution + channel shuffle | Pointwise group conv, depthwise conv and channel shuffle | Low theoretical computation; grouped operations may not be fast on every device |
+| **ShuffleNet V2** (2018) | Hardware-aware design guidelines | Channel split, efficient branches, depthwise convolution and channel shuffle | Focuses on real speed and memory access, not FLOPs alone |
 
-ShuffleNet v1 uses pointwise group convolution, channel shuffle and depthwise convolution in bottleneck units. V2 emphasizes practical speed guidelines and efficient split/concat operations.
+## What is channel shuffle?
+Grouped convolution divides channels into groups. Without communication, information can become isolated. Channel shuffle reshapes channels into groups, transposes group and within-group axes, then flattens them. The next grouped convolution can receive information from different previous groups.
 
-The input tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+## V1 vs V2 in simple terms
+V1 primarily reduces arithmetic cost through grouped convolution. V2 emphasizes practical speed: avoid excessive group convolution, reduce memory access and keep split/concat operations efficient. Therefore, fewer FLOPs alone do not reliably predict runtime.
 
-## 3. Mathematical foundations
+## When to use
+Use ShuffleNet to learn efficient CNN design or target constrained hardware. Benchmark on the actual device; include MobileNet and EfficientNet as lightweight comparisons.
 
-### 3.1 Convolution operator
+## Evaluation checklist
+Record accuracy, macro-F1, model size, measured latency, throughput and memory. Use identical batch size, input resolution and runtime settings.
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
+## Repository implementation
+This directory contains model.py. Inspect it to confirm the exact ShuffleNet version and configuration implemented here.
 
-### 3.2 Model-specific mathematics
-
-After grouped pointwise convolution, reshape channels into (groups, channels_per_group), transpose group and channel axes, then flatten. This permutation lets the next group convolution receive information from different previous groups.
-
-### 3.3 Feature aggregation and nonlinearities
-
-$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. Concatenation increases channel count, while addition requires compatible shapes.
-
-## 4. Loss functions
-
-For classification use cross-entropy. For segmentation, Dice loss is $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$; cross-entropy or a weighted combination $L=λL_CE+(1−λ)L_Dice is also common$. Match the objective to the task.
-
-## 5. Training recipe
-
-1. Verify labels, image-mask alignment and class mapping.
-2. Split by patient/site/source before creating slices or patches.
-3. Fit normalization on training data only; apply identical preprocessing at validation/test time.
-4. Record optimizer, LR schedule, batch size, epochs, augmentation and seed.
-5. Select checkpoints using validation metrics; never tune on the test set.
-6. Report multiple metrics and computational cost.
-
-## 6. Strengths and limitations
-
-Efficient for constrained compute; group operations and memory movement may not translate to speed on every device.
-
-## 7. Evaluation metrics
-
-For segmentation: Dice, IoU, sensitivity, specificity, precision, Hausdorff distance and per-class results. For classification: accuracy, macro-F1, ROC-AUC and calibration. State whether metrics are averaged per image, per patient or globally.
-
-## 8. PyTorch implementation checklist
-
-Use torch.nn modules for convolution, normalization, activation, pooling and upsampling. Check tensor dimensions at concatenation/addition points. Add a dummy forward pass, gradient test and deterministic evaluation test. Separate model, dataset, loss, training and evaluation code.
-
-## 9. Applications and model selection
-
-Choose the architecture based on spatial detail, target classes, data volume, annotation quality, GPU memory and inference constraints. Compare against a simple baseline and document preprocessing/postprocessing.
-
-## 10. Reproducibility and responsible use
-
-Avoid patient-level leakage, report external validation when available, inspect failure cases and assess domain shift. Medical segmentation outputs are not clinical diagnoses and require expert review and prospective validation.
-
-## 11. Primary reference
-
-Zhang et al., ShuffleNet (2017): https://arxiv.org/abs/1707.01083
-
-## 12. Suggested implementation files
-
-- model.py — network definition
-- train.py — training loop
-- losses.py — task-specific objectives
-- metrics.py — evaluation metrics
-- evaluate.py — validation/test inference
-- config.yaml — reproducible configuration
-
-> **Status:** This README provides theory and equations; it does not claim that implementation code or pretrained weights are present.
+## References
+Zhang et al., *ShuffleNet* (2017); Ma et al., *ShuffleNet V2: Practical Guidelines for Efficient CNN Architecture Design* (2018).
