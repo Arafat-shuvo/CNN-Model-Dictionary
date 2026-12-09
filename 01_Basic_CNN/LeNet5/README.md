@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-A compact convolutional network for handwritten digit recognition. Its classic pipeline alternates convolution, subsampling and fully connected layers.
+LeNet-5 is one of the earliest successful convolutional neural networks and an important starting point for understanding modern deep learning in vision. It was designed primarily for handwritten character and digit recognition, where the input is small, often grayscale, and the target classes have relatively simple visual structure. Its architecture alternates trainable convolutional feature extraction with spatial subsampling, then uses fully connected layers to map the learned representation to class scores.
+
+The central motivation was to exploit the spatial structure of images rather than flattening every pixel immediately into a conventional dense classifier. Local receptive fields allow a filter to detect a pattern wherever it appears, while shared weights reduce the number of parameters. Subsampling progressively reduces spatial resolution and makes later layers less sensitive to small translations. The resulting hierarchy moves from local edges and strokes toward combinations that represent digit parts and complete characters.
+
+**Comparison with related models.** Compared with AlexNet, LeNet-5 is dramatically smaller, shallower and computationally cheaper. It is suited to low-resolution grayscale inputs, whereas AlexNet was designed for large-scale RGB natural-image classification and uses ReLU, dropout and GPU-oriented training. Compared with VGG, LeNet-5 does not use long stacks of uniform 3×3 convolutions; VGG deliberately increases depth and representational capacity at much higher computational cost. Compared with modern lightweight CNNs such as MobileNet, LeNet-5 is historically important and simple to inspect, but it does not use depthwise-separable convolutions or modern efficiency-oriented design.
+
+LeNet-5 is an excellent educational baseline for convolution, weight sharing, feature maps and pooling. For contemporary datasets with complex backgrounds, many object categories or high-resolution images, its limited depth and capacity are major constraints. Its performance should therefore be interpreted in relation to the scale and difficulty of the task, not compared directly with modern networks without controlling the data and training setup.
 
 ## 2. Architecture and data flow
 
