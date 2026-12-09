@@ -25,7 +25,7 @@ A box may be parameterized by center (x,y), width w and height h. $IoU=|B∩B*|/
 
 ### 3.3 Output probabilities and objective
 
-For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid σ(z)=1/(1+e^(−z)). Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid $σ(z)=1/(1+e^(−z))$. Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
 
 ## 4. Training workflow
 
