@@ -1,3 +1,15 @@
+
+<div align="center">
+
+<img src="a79039df-3363-452f-a3f2-3ab8980d8b0d.webp" 
+     alt="CNN Model Dictionary Banner" 
+     width="100%">
+
+</div>
+
+
+
+
 # CNN Model Dictionary
 
 A structured learning and research repository for understanding, implementing, and experimenting with **Convolutional Neural Network (CNN) architectures** using Python and PyTorch.
