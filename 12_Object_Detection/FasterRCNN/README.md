@@ -1,62 +1,72 @@
 # Faster R-CNN
 
-> **Category:** 12 Object Detection  
-> **Task:** Object detection
+> **Introduced:** 2015  
+> **Directory:** 12_Object_Detection/FasterRCNN
 
-## 1. Concept and motivation
-Two-stage detector: a Region Proposal Network (RPN) generates candidate regions, then RoI features are classified and refined by a detection head.
+## 1. Motivation and core idea
 
-## 2. Architecture
-Two-stage detector: a Region Proposal Network (RPN) generates candidate regions, then RoI features are classified and refined by a detection head.
+Faster R-CNN is a two-stage detector: a Region Proposal Network (RPN) proposes candidate regions, then an RoI head classifies and refines each proposal.
 
-A typical image tensor is X∈R^(N×C×H×W); volumetric models use X∈R^(N×C×D×H×W). Feature extractors transform the input into increasingly semantic representations. Task heads produce class scores, boxes or per-pixel/per-voxel logits.
+## 2. Architecture and data flow
+
+A shared convolutional backbone feeds an RPN that predicts objectness and anchor offsets. Proposal boxes are filtered, RoI Pooling/Align extracts fixed-size features, and the second-stage head predicts classes and refined boxes.
+
+Medical image inputs may be 2D images X∈R^(C×H×W) or 3D volumes X∈R^(C×D×H×W). C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
 
 ## 3. Mathematical foundations
 
-### Convolution
-~~~text
-Y[i,j,o] = b[o] + Σ_cΣ_uΣ_v K[u,v,c,o]X[iS+u−P,jS+v−P,c]
-H_out = floor((H+2P−K_h)/S)+1
-W_out = floor((W+2P−K_w)/S)+1
-~~~
-For 3D convolution, add depth index and kernel dimension. S is stride, P padding and K kernel size.
+### 3.1 Convolution
 
-### Model-specific mathematics
-~~~text
-RPN objectness and anchor offsets are learned jointly. Smooth-L1(t)=0.5t² if |t|<1 else |t|−0.5. Overall loss=L_RPN_cls+L_RPN_box+L_RoI_cls+L_RoI_box.
-~~~
+2D: Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]. 3D: Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]. Padding/stride determine output shape.
 
-### Loss and optimization
-For classification, cross-entropy is L_CE=−Σ_k y_k log p_k, where p=softmax(z). Dense prediction often combines cross-entropy with overlap loss (Dice/IoU). Detection uses task-specific classification, objectness and localization losses. Select losses to match annotation type and class imbalance; state all coefficients.
+### 3.2 Model-specific mathematics
 
-## 4. Why it works
-Strong localization and accuracy; generally slower and more complex than single-stage detectors.
+For anchor a and ground-truth box g, encoded offsets are t_x=(g_x−a_x)/a_w, t_y=(g_y−a_y)/a_h, t_w=log(g_w/a_w), t_h=log(g_h/a_h). RPN loss combines binary objectness and smooth-L1 box regression; second-stage loss combines classification and box regression.
 
-## 5. Strengths and limitations
-- **Strength:** addresses a specific context, localization, efficiency or multi-scale challenge.
-- **Limitation:** results depend on exact model version, data protocol, annotation quality and preprocessing.
-- **Reproducibility:** record image spacing/resolution, input size, class mapping, augmentation, loss weights and postprocessing.
+### 3.3 Segmentation objective
 
-## 6. Implementation and data checklist
-1. Define the task, label format, coordinate convention and class order.
-2. Check tensor shapes and output-to-input coordinate mapping.
-3. Split at patient/subject level for medical datasets before extracting slices or patches.
-4. Apply normalization using training-set statistics and document intensity windowing/resampling.
-5. For detection, document anchor/assignment/NMS settings and IoU thresholds.
-6. For segmentation, use nearest-neighbor interpolation for label maps and evaluate in physical space when appropriate.
-7. Save configuration, random seeds, checkpoints and software/hardware versions.
+Soft Dice loss: L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε). Cross-entropy: L_CE=−Σ_iΣ_c y_ic log(p_ic). A combined objective is L=λL_CE+(1−λ)L_Dice. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+
+## 4. Data preparation
+
+1. Split by patient before extracting slices, patches or augmentations.
+2. Verify modality order, image-mask alignment, voxel spacing and label mapping.
+3. Fit intensity normalization on training data only; document clipping, resampling and orientation handling.
+4. Use training-only augmentation; preserve valid label values with nearest-neighbor mask interpolation.
+5. Document patch sampling and foreground/background sampling ratios.
+
+## 5. Training and validation
+
+Record optimizer, learning rate, scheduler, batch size, patch size, epochs, loss weights, seed and checkpoint-selection rule. Monitor per-class metrics and inspect empty/small target cases. Never select the final model using test performance.
+
+## 6. Strengths and limitations
+
+High-quality region-based detection and flexible backbone; proposal generation and RoI processing add latency and training complexity.
 
 ## 7. Evaluation
-- **Segmentation:** Dice, IoU, sensitivity, specificity, per-class scores, surface Dice/HD95 when boundary quality matters.
-- **Detection:** mAP at stated IoU thresholds, precision, recall and per-class AP.
-- **Classification:** accuracy, balanced accuracy, macro-F1, AUROC and confusion matrix.
-Report mean ± standard deviation across seeds or folds where feasible. Never tune on the final test set.
 
-## 8. Reference
-Ren et al., Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks, NeurIPS 2015.
+Report per-class Dice and IoU, sensitivity, specificity, precision and HD95/Hausdorff distance where appropriate. State aggregation level (slice, volume, patient) and handling of absent classes. Include external validation when possible.
 
-## 9. Research notes
-This page describes the core idea, not every version in the model family. Read the cited paper and inspect the local implementation/configuration before claiming exact reproduction. Compare against a simple baseline and perform ablations of the central architectural component.
+## 8. PyTorch implementation checklist
 
----
-*Theory guide for study and reproducible experimentation. The accompanying implementation may be an educational variant rather than a byte-for-byte reproduction of the original paper.*
+Use Conv2d/Conv3d consistently with the intended dimensionality. Assert input/output shapes and label ranges. Test a tiny batch, overfit a few samples as a debugging check, and verify inverse resampling maps predictions back to original image geometry. Keep preprocessing metadata with each prediction.
+
+## 9. Clinical and research considerations
+
+Check scanner/site domain shift, subgroup performance, calibration and failure cases. Avoid leakage from multiple scans of the same patient. These models are research tools, not autonomous diagnostic systems; clinical deployment requires independent validation and qualified oversight.
+
+## 10. Primary reference
+
+Ren et al., Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks (2015): https://arxiv.org/abs/1506.01497
+
+## 11. Suggested implementation files
+
+- model.py — architecture
+- preprocessing.py — spacing/intensity pipeline
+- dataset.py — patient-level data loader
+- losses.py — segmentation objectives
+- train.py — training
+- evaluate.py — metrics and export
+- config.yaml — complete experiment configuration
+
+> **Status:** This README explains the method and mathematics; it does not claim implementation code, trained weights or clinical validation are included.
