@@ -27,7 +27,7 @@ Valid convolution: $H_out=floor((H+2P−K)/S)+1$. Feature map $y(i,j,k)=φ(Σ_c,
 
 ### 3.3 Activation and normalization
 
-$ReLU(x)=max(0,x)$. Batch normalization: x̂=(x−μ_B)/sqrt(σ²_B+ε), then $y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
+$ReLU(x)=max(0,x)$. Batch normalization: $x̂=(x−μ_B)/sqrt(σ²_B+ε), then y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
 
 ## 4. Training objective
 
