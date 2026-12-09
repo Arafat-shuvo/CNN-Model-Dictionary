@@ -401,16 +401,17 @@ def ssd300_vgg16(num_classes=2, weights=None):
     return model
 
 
-def yolo_torchvision_reference():
-    """TorchVision does not ship a canonical YOLO model; use a documented YOLO implementation.
+def yolo_model(weights="yolo11n.pt", task="detect"):
+    """Load a specific Ultralytics YOLO checkpoint (optional dependency).
 
-    This function intentionally raises instead of silently substituting another detector.
+    Install with: pip install ultralytics. Pass a local checkpoint path for
+    reproducible/offline runs after obtaining the checkpoint separately.
     """
-    raise NotImplementedError(
-        "Choose and pin a specific YOLO generation/implementation (e.g. YOLOv5/YOLOv8). "
-        "YOLO is a family, not one fixed architecture."
-    )
-
+    try:
+        from ultralytics import YOLO
+    except ImportError as exc:
+        raise ImportError("Install the optional dependency with: pip install ultralytics") from exc
+    return YOLO(weights, task=task)
 
 # ---------------------------------------------------------------------------
 # 3D medical segmentation: 3D U-Net and V-Net
