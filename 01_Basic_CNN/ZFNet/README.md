@@ -27,11 +27,11 @@ $H_out=⌊(H+2P−K)/S⌋+1$. Smaller early kernels/strides preserve spatial sam
 
 ### 3.3 Activation and normalization
 
-ReLU(x)=max(0,x). Batch normalization: x̂=(x−μ_B)/$sqrt(σ²_B+ε)$, then $y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
+$ReLU(x)=max(0,x)$. Batch normalization: x̂=(x−μ_B)/sqrt(σ²_B+ε), then $y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
 
 ## 4. Training objective
 
-For single-label classification, cross-entropy is $L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c]$, where $p=$softmax(z)$$. For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
+For single-label classification, cross-entropy is $L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c]$, where $p=softmax(z)$. For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
 
 ## 5. Training workflow
 
