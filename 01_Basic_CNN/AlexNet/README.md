@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-An ImageNet CNN that popularized deep convolutional learning with ReLU, dropout, data augmentation and GPU training.
+AlexNet is a landmark convolutional neural network introduced for large-scale image classification and made deep CNNs practical for computer vision. Its major contribution was not simply increasing depth: it demonstrated that a carefully engineered convolutional pipeline, trained on a large dataset with GPU acceleration, could learn useful visual representations directly from pixels. The model combines convolution, nonlinear activation, spatial downsampling and a dense classification head. Its original design also used ReLU activations, dropout, data augmentation and overlapping max-pooling to improve optimization and reduce overfitting.
+
+The motivation behind AlexNet was to overcome the limitations of hand-crafted visual features and shallow classifiers. Instead of manually designing edge, texture or shape descriptors, the network learns a hierarchy: early filters respond to simple patterns, intermediate layers combine them into motifs and object parts, and deeper layers represent more semantic structures. This hierarchical feature learning became a foundation for later CNN architectures.
+
+**Comparison with related models.** Compared with LeNet-5, AlexNet is substantially deeper and wider, was designed for much larger and more varied images, and uses ReLU and dropout to support large-scale training. LeNet-5 is a compact historical network suited to small grayscale digit images; AlexNet targets complex natural-image recognition. Compared with ZFNet, AlexNet is the baseline architecture that ZFNet refined: ZFNet adjusted early filter sizes and strides after visualizing learned features, improving the preservation of spatial information. Compared with VGG, AlexNet is shallower and uses larger early filters and a less uniform design, while VGG relies on repeated small 3×3 convolutions for a more systematic depth increase.
+
+AlexNet remains valuable for learning CNN history, understanding the effect of ReLU/dropout and establishing a reproducible baseline. It is usually not the first choice for a modern deployment because its dense layers contain many parameters and newer architectures generally provide better accuracy, efficiency or scalability.
 
 ## 2. Architecture and data flow
 
