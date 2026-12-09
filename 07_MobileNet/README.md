@@ -1,76 +1,35 @@
-# MobileNet
+# 07. MobileNet Architectures
 
-> **Introduced:** 2017  
-> **Directory:** 07_MobileNet
+> Family: MobileNetV1 · MobileNetV2 · MobileNetV3
 
-## 1. Motivation and core idea
+## Overview
+MobileNet targets mobile, embedded and edge devices. Its key idea is to reduce computation using depthwise-separable convolutions and efficient building blocks.
 
-MobileNet targets mobile and embedded inference by replacing standard convolution with depthwise-separable convolution.
+## Version comparison
 
-## 2. Architecture
+| Version | Main building block | Key idea | Practical trade-off |
+|---|---|---|---|
+| **MobileNetV1** (2017) | Depthwise-separable convolution | Separate spatial filtering from channel mixing | Simple and efficient; less expressive than later designs |
+| **MobileNetV2** (2018) | Inverted residual + linear bottleneck | Expand channels, apply depthwise convolution, project to a narrow representation | Strong efficiency/accuracy balance |
+| **MobileNetV3** (2019) | Updated inverted residual blocks, SE and hardware-aware choices | Combines architecture-search insights and efficient operations | Often stronger edge performance; more design complexity |
 
-Depthwise convolution applies one spatial filter per input channel; pointwise 1×1 convolution mixes channels. Later families include MobileNetV2 inverted residual/linear bottleneck and MobileNetV3 hardware-aware blocks.
+## Understand the building blocks
+- **Depthwise convolution:** one spatial filter per input channel.
+- **Pointwise convolution:** 1×1 convolution that mixes channels.
+- **Inverted residual:** expands channels inside the block and projects back to a narrow output.
+- **Linear bottleneck:** avoids a strong nonlinearity at the narrow projection output.
+- **SE block:** learns channel-wise importance weights.
 
-The input tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+## Which version should you choose?
+- **V1:** learn depthwise-separable convolution and build a simple lightweight baseline.
+- **V2:** a general-purpose lightweight backbone and common transfer-learning option.
+- **V3:** consider for mobile deployment when the target runtime supports its operations efficiently.
 
-## 3. Mathematical foundations
+## Deployment matters
+Fewer FLOPs do not always mean lower real-world latency. Benchmark on the target device with the same batch size and input resolution. Record model size, latency, memory and accuracy.
 
-### 3.1 Convolution operator
+## Repository implementation
+This directory contains model.py. Check it for the exact MobileNet variant and constructor exposed by this project.
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
-
-### 3.2 Model-specific mathematics
-
-Standard convolution cost≈HWC_inC_outK². Depthwise-separable cost≈HW(C_inK²+C_inC_out); theoretical reduction ratio≈1/C_out+1/K². Width multiplier α scales channels; resolution multiplier ρ scales spatial dimensions.
-
-### 3.3 Feature aggregation and nonlinearities
-
-$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. Concatenation increases channel count, while addition requires compatible shapes.
-
-## 4. Loss functions
-
-For classification use cross-entropy. For segmentation, Dice loss is $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$; cross-entropy or a weighted combination $L=λL_CE+(1−λ)L_Dice is also common$. Match the objective to the task.
-
-## 5. Training recipe
-
-1. Verify labels, image-mask alignment and class mapping.
-2. Split by patient/site/source before creating slices or patches.
-3. Fit normalization on training data only; apply identical preprocessing at validation/test time.
-4. Record optimizer, LR schedule, batch size, epochs, augmentation and seed.
-5. Select checkpoints using validation metrics; never tune on the test set.
-6. Report multiple metrics and computational cost.
-
-## 6. Strengths and limitations
-
-Low computation and suitable for edge devices; may sacrifice accuracy and actual latency depends on hardware/operator support.
-
-## 7. Evaluation metrics
-
-For segmentation: Dice, IoU, sensitivity, specificity, precision, Hausdorff distance and per-class results. For classification: accuracy, macro-F1, ROC-AUC and calibration. State whether metrics are averaged per image, per patient or globally.
-
-## 8. PyTorch implementation checklist
-
-Use torch.nn modules for convolution, normalization, activation, pooling and upsampling. Check tensor dimensions at concatenation/addition points. Add a dummy forward pass, gradient test and deterministic evaluation test. Separate model, dataset, loss, training and evaluation code.
-
-## 9. Applications and model selection
-
-Choose the architecture based on spatial detail, target classes, data volume, annotation quality, GPU memory and inference constraints. Compare against a simple baseline and document preprocessing/postprocessing.
-
-## 10. Reproducibility and responsible use
-
-Avoid patient-level leakage, report external validation when available, inspect failure cases and assess domain shift. Medical segmentation outputs are not clinical diagnoses and require expert review and prospective validation.
-
-## 11. Primary reference
-
-Howard et al., MobileNets (2017): https://arxiv.org/abs/1704.04861
-
-## 12. Suggested implementation files
-
-- model.py — network definition
-- train.py — training loop
-- losses.py — task-specific objectives
-- metrics.py — evaluation metrics
-- evaluate.py — validation/test inference
-- config.yaml — reproducible configuration
-
-> **Status:** This README provides theory and equations; it does not claim that implementation code or pretrained weights are present.
+## References
+Howard et al., *MobileNets* (2017); Sandler et al., *MobileNetV2* (2018); Howard et al., *Searching for MobileNetV3* (2019).
