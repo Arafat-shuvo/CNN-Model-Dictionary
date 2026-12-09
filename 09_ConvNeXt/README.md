@@ -1,76 +1,34 @@
-# ConvNeXt
+# 09. ConvNeXt Architectures
 
-> **Introduced:** 2022  
-> **Directory:** 09_ConvNeXt
+> Family variants: ConvNeXt-Tiny · Small · Base · Large · ConvNeXt V2
 
-## 1. Motivation and core idea
+## Overview
+ConvNeXt is a modernized convolutional network. It keeps convolution at its core but adopts design choices associated with newer vision architectures, showing that carefully designed CNNs remain competitive.
 
-ConvNeXt modernizes a pure convolutional network using design choices inspired by contemporary vision architectures while retaining convolutional operations.
+## Variant comparison
 
-## 2. Architecture
+| Variant | Relative scale | Typical use | Trade-off |
+|---|---|---|---|
+| **ConvNeXt-Tiny** | Smallest common variant | Practical starting point | Lowest compute among these four |
+| **ConvNeXt-Small** | Larger | More capacity | Higher memory and latency |
+| **ConvNeXt-Base** | Larger again | General-purpose backbone | Needs more compute |
+| **ConvNeXt-Large** | Largest | High-resource experiments | Expensive to train and deploy |
+| **ConvNeXt V2** | Updated family | Adds revised training recipe and components such as GRN | Not simply another size in the original series |
 
-Four stages with patchifying stem/downsampling, depthwise 7×7 convolution, channel-last LayerNorm, pointwise expansion (typically 4×), GELU and projection; residual connection and stochastic depth.
+## Core block
+A typical ConvNeXt block uses a 7×7 depthwise convolution, LayerNorm, channel expansion, GELU, projection and a residual connection. Stage downsampling gradually reduces spatial size and increases channel width.
 
-The input tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+## Compare with ResNet
+ResNet commonly uses 3×3 convolutions in residual blocks and batch normalization. ConvNeXt uses larger depthwise kernels, LayerNorm and a modernized block layout. Both use residual shortcuts, but their internal operations differ.
 
-## 3. Mathematical foundations
+## When to use
+Start with Tiny when compute is limited. Move to Small or Base if validation performance justifies the cost. Large is best reserved for settings with enough data and hardware. For edge deployment, compare with MobileNet or EfficientNet.
 
-### 3.1 Convolution operator
+## Experiment checklist
+Compare under identical data splits and input resolution. Report accuracy, macro-F1, parameter count, latency and peak memory. Document pretrained weights and fine-tuning strategy.
 
-$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
+## Repository implementation
+This folder contains model.py. Inspect it to identify the exact ConvNeXt variant available; the family comparison does not imply all sizes are implemented.
 
-### 3.2 Model-specific mathematics
-
-A block computes $y=x+W2·GELU(W1·LN(DWConv_7×7(x)))$. Depthwise convolution handles spatial mixing per channel; pointwise layers mix channels. LayerNorm normalizes feature dimensions.
-
-### 3.3 Feature aggregation and nonlinearities
-
-$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. Concatenation increases channel count, while addition requires compatible shapes.
-
-## 4. Loss functions
-
-For classification use cross-entropy. For segmentation, Dice loss is $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$; cross-entropy or a weighted combination $L=λL_CE+(1−λ)L_Dice is also common$. Match the objective to the task.
-
-## 5. Training recipe
-
-1. Verify labels, image-mask alignment and class mapping.
-2. Split by patient/site/source before creating slices or patches.
-3. Fit normalization on training data only; apply identical preprocessing at validation/test time.
-4. Record optimizer, LR schedule, batch size, epochs, augmentation and seed.
-5. Select checkpoints using validation metrics; never tune on the test set.
-6. Report multiple metrics and computational cost.
-
-## 6. Strengths and limitations
-
-Competitive modern CNN backbone with simple stages; large variants can be computationally heavy and may require careful channels-last implementation.
-
-## 7. Evaluation metrics
-
-For segmentation: Dice, IoU, sensitivity, specificity, precision, Hausdorff distance and per-class results. For classification: accuracy, macro-F1, ROC-AUC and calibration. State whether metrics are averaged per image, per patient or globally.
-
-## 8. PyTorch implementation checklist
-
-Use torch.nn modules for convolution, normalization, activation, pooling and upsampling. Check tensor dimensions at concatenation/addition points. Add a dummy forward pass, gradient test and deterministic evaluation test. Separate model, dataset, loss, training and evaluation code.
-
-## 9. Applications and model selection
-
-Choose the architecture based on spatial detail, target classes, data volume, annotation quality, GPU memory and inference constraints. Compare against a simple baseline and document preprocessing/postprocessing.
-
-## 10. Reproducibility and responsible use
-
-Avoid patient-level leakage, report external validation when available, inspect failure cases and assess domain shift. Medical segmentation outputs are not clinical diagnoses and require expert review and prospective validation.
-
-## 11. Primary reference
-
-Liu et al., A ConvNet for the 2020s (2022): https://arxiv.org/abs/2201.03545
-
-## 12. Suggested implementation files
-
-- model.py — network definition
-- train.py — training loop
-- losses.py — task-specific objectives
-- metrics.py — evaluation metrics
-- evaluate.py — validation/test inference
-- config.yaml — reproducible configuration
-
-> **Status:** This README provides theory and equations; it does not claim that implementation code or pretrained weights are present.
+## Reference
+Liu et al., *A ConvNet for the 2020s* (2022).
