@@ -382,7 +382,7 @@ def deeplabv3_resnet50(num_classes=21, weights=None):
 def fcn_resnet50(num_classes=21, weights=None):
     from torchvision.models.segmentation import fcn_resnet50 as build
     model = build(weights=weights, weights_backbone=None)
-    model.classifier[-1] = nn.Conv2d(512, num_classes, 1)
+    model.classifier[-1] = nn.Conv2d(256, num_classes, 1)
     return model
 
 
