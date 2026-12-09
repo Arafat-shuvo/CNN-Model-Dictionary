@@ -12,5 +12,5 @@ def build_model(num_classes=10, in_channels=1):
 if __name__ == "__main__":
     import torch
     model = build_model()
-    x = torch.randn(2, 1, 32, 32)
+    x = torch.randn(1, 3, 224, 224)
     print("AlexNet output:", tuple(model(x).shape))
