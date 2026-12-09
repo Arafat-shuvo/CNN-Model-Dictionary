@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-A VGG configuration with 11 weight layers, using repeated small 3×3 convolutions and periodic 2×2 max pooling.
+VGG11 belongs to the VGG family, which investigated how far image-recognition performance could be improved by increasing network depth while keeping the building blocks simple and consistent. Rather than using a small number of large, complicated convolutional operations, VGG11 stacks small 3×3 convolutions with nonlinear activations and periodically reduces spatial resolution through pooling. The “11” refers to the number of learnable weight layers in the commonly cited configuration, counting convolutional and fully connected layers.
+
+The motivation behind this design is architectural regularity. Small filters focus on local neighborhoods, and stacking multiple layers allows the network to build a larger effective receptive field through successive nonlinear transformations. This gives the model a clear progression from low-level edges and textures to more complex visual patterns. VGG11 is the shallower and generally less expensive member of the commonly used VGG configurations, making it a useful compromise when the VGG design is desired but the deeper variants are too costly.
+
+**Comparison with related models.** Compared with VGG16 and VGG19, VGG11 has fewer weight layers, lower computational demand and usually lower representational capacity. VGG16/19 can learn more elaborate feature hierarchies but require more memory and training time. Compared with AlexNet, VGG11 uses a more systematic stack of small 3×3 filters rather than AlexNet's larger early kernels and less uniform stage design. Compared with ResNet18, VGG11 has no residual identity shortcuts; ResNet18 uses residual blocks to ease optimization and is often a more practical deeper baseline.
+
+VGG11 is useful for teaching receptive fields, convolutional stacking and the relationship between depth and computation. Its dense classifier can be parameter-heavy, and it is not as compute-efficient as many modern backbones. When using it as a feature extractor, consider replacing or adapting the original classifier for the target number of classes and input resolution.
 
 ## 2. Architecture and data flow
 
