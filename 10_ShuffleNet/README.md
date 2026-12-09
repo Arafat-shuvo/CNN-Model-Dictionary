@@ -11,13 +11,13 @@ ShuffleNet is designed for very low-compute devices using pointwise group convol
 
 ShuffleNet v1 uses pointwise group convolution, channel shuffle and depthwise convolution in bottleneck units. V2 emphasizes practical speed guidelines and efficient split/concat operations.
 
-The input tensor is X∈R^(B×C×H×W). Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
+The input tensor is $X∈R^(B×C×H×W)$. Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution operator
 
-Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]. Output size: floor((N+2P−D(K−1)−1)/S+1).
+$Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output size: floor((N+2P−D(K−1)−1)/S+1).
 
 ### 3.2 Model-specific mathematics
 
@@ -25,11 +25,11 @@ After grouped pointwise convolution, reshape channels into (groups, channels_per
 
 ### 3.3 Feature aggregation and nonlinearities
 
-ReLU(x)=max(0,x); GELU(x)=xΦ(x). Concatenation joins channels and addition combines aligned tensors elementwise. Concatenation increases channel count, while addition requires compatible shapes.
+$ReLU(x)=max(0,x)$; $GELU(x)=xΦ(x)$. Concatenation joins channels and addition combines aligned tensors elementwise. Concatenation increases channel count, while addition requires compatible shapes.
 
 ## 4. Loss functions
 
-For classification use cross-entropy. For segmentation, Dice loss is L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε); cross-entropy or a weighted combination L=λL_CE+(1−λ)L_Dice is also common. Match the objective to the task.
+For classification use cross-entropy. For segmentation, Dice loss is $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$; cross-entropy or a weighted combination $L=λL_CE+(1−λ)L_Dice is also common$. Match the objective to the task.
 
 ## 5. Training recipe
 
