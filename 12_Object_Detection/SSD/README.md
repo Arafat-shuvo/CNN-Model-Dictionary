@@ -1,62 +1,72 @@
-# Single Shot MultiBox Detector (SSD)
+# SSD
 
-> **Category:** 12 Object Detection  
-> **Task:** Object detection
+> **Introduced:** 2016  
+> **Directory:** 12_Object_Detection/SSD
 
-## 1. Concept and motivation
-Single-stage detector uses feature maps at several resolutions and predefined default/anchor boxes to predict class confidence and box offsets.
+## 1. Motivation and core idea
 
-## 2. Architecture
-Single-stage detector uses feature maps at several resolutions and predefined default/anchor boxes to predict class confidence and box offsets.
+Single Shot MultiBox Detector predicts class scores and box offsets from multiple feature maps at different resolutions, avoiding a separate proposal stage.
 
-A typical image tensor is X∈R^(N×C×H×W); volumetric models use X∈R^(N×C×D×H×W). Feature extractors transform the input into increasingly semantic representations. Task heads produce class scores, boxes or per-pixel/per-voxel logits.
+## 2. Architecture and data flow
+
+A backbone is followed by extra convolutional feature layers. Each scale predicts offsets and class scores for default boxes of several aspect ratios; hard-negative mining balances background examples.
+
+Input is usually X∈R^(B×C×H×W). Convolutional feature maps encode local appearance; downsampling increases receptive field but can lose precise localization. Dense prediction therefore combines semantic context with spatial detail.
 
 ## 3. Mathematical foundations
 
-### Convolution
-~~~text
-Y[i,j,o] = b[o] + Σ_cΣ_uΣ_v K[u,v,c,o]X[iS+u−P,jS+v−P,c]
-H_out = floor((H+2P−K_h)/S)+1
-W_out = floor((W+2P−K_w)/S)+1
-~~~
-For 3D convolution, add depth index and kernel dimension. S is stride, P padding and K kernel size.
+### 3.1 Convolution
 
-### Model-specific mathematics
-~~~text
-For anchor a, encoded offsets t_x=(x−x_a)/w_a, t_y=(y−y_a)/h_a, t_w=log(w/w_a), t_h=log(h/h_a). Multibox loss=L_conf+αL_loc.
-~~~
+Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]. Output size=floor((N+2P−D(K−1)−1)/S+1).
 
-### Loss and optimization
-For classification, cross-entropy is L_CE=−Σ_k y_k log p_k, where p=softmax(z). Dense prediction often combines cross-entropy with overlap loss (Dice/IoU). Detection uses task-specific classification, objectness and localization losses. Select losses to match annotation type and class imbalance; state all coefficients.
+### 3.2 Model-specific mathematics
 
-## 4. Why it works
-Multi-scale predictions enable detection of varied object sizes; anchor design and hard-negative mining affect performance.
+For default box d=(d_cx,d_cy,d_w,d_h), encode target offsets: t_x=(g_cx−d_cx)/d_w, t_y=(g_cy−d_cy)/d_h, t_w=log(g_w/d_w), t_h=log(g_h/d_h). MultiBox loss combines localization and confidence terms.
+
+### 3.3 Output probabilities and objective
+
+For pixel/class probabilities, softmax p_c=e^(z_c)/Σ_k e^(z_k). Binary probability uses sigmoid σ(z)=1/(1+e^(−z)). Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+
+## 4. Training workflow
+
+1. Validate image/annotation correspondence and label definitions.
+2. Split at patient/source/video level before extracting crops or frames.
+3. Apply identical preprocessing at train and inference time.
+4. Record augmentation, optimizer, learning rate, schedule, batch size and random seed.
+5. Select checkpoints only with validation data.
+6. Evaluate on a held-out test set and inspect qualitative failures.
 
 ## 5. Strengths and limitations
-- **Strength:** addresses a specific context, localization, efficiency or multi-scale challenge.
-- **Limitation:** results depend on exact model version, data protocol, annotation quality and preprocessing.
-- **Reproducibility:** record image spacing/resolution, input size, class mapping, augmentation, loss weights and postprocessing.
 
-## 6. Implementation and data checklist
-1. Define the task, label format, coordinate convention and class order.
-2. Check tensor shapes and output-to-input coordinate mapping.
-3. Split at patient/subject level for medical datasets before extracting slices or patches.
-4. Apply normalization using training-set statistics and document intensity windowing/resampling.
-5. For detection, document anchor/assignment/NMS settings and IoU thresholds.
-6. For segmentation, use nearest-neighbor interpolation for label maps and evaluate in physical space when appropriate.
-7. Save configuration, random seeds, checkpoints and software/hardware versions.
+One-stage and multi-scale; small-object performance depends on feature resolution and default-box design, while dense negatives need careful sampling.
 
-## 7. Evaluation
-- **Segmentation:** Dice, IoU, sensitivity, specificity, per-class scores, surface Dice/HD95 when boundary quality matters.
-- **Detection:** mAP at stated IoU thresholds, precision, recall and per-class AP.
-- **Classification:** accuracy, balanced accuracy, macro-F1, AUROC and confusion matrix.
-Report mean ± standard deviation across seeds or folds where feasible. Never tune on the final test set.
+## 6. Evaluation metrics
 
-## 8. Reference
-Liu et al., SSD: Single Shot MultiBox Detector, ECCV 2016.
+Segmentation: Dice, IoU, sensitivity, specificity and Hausdorff distance. Detection: mAP at stated IoU thresholds, AP per class, precision/recall and inference latency. Report image size, NMS settings and confidence threshold for detectors.
 
-## 9. Research notes
-This page describes the core idea, not every version in the model family. Read the cited paper and inspect the local implementation/configuration before claiming exact reproduction. Compare against a simple baseline and perform ablations of the central architectural component.
+## 7. PyTorch implementation guide
 
----
-*Theory guide for study and reproducible experimentation. The accompanying implementation may be an educational variant rather than a byte-for-byte reproduction of the original paper.*
+Use torch.nn layers for feature extraction and prediction heads. Assert output tensor shapes and coordinate conventions. For detectors, document box format (xyxy or cxcywh), normalization, matching/assignment, NMS and image resizing. Add a small-batch overfit test before full training.
+
+## 8. Applications and model selection
+
+Select based on object scale, boundary precision, class imbalance, latency target, hardware and annotation volume. Compare with a strong baseline and keep the data split fixed across experiments.
+
+## 9. Reproducibility and responsible use
+
+Avoid source/patient leakage, report external validation and inspect errors across relevant subgroups. A model's benchmark score does not guarantee deployment safety; medical use requires expert review and independent clinical validation.
+
+## 10. Primary reference
+
+Liu et al., SSD: Single Shot MultiBox Detector (2016): https://arxiv.org/abs/1512.02325
+
+## 11. Suggested implementation files
+
+- model.py — architecture
+- dataset.py — data and annotation pipeline
+- losses.py — objective functions
+- train.py — training
+- evaluate.py — metrics and inference
+- config.yaml — experiment settings
+
+> **Status:** This README explains theory and mathematics; it does not claim implementation code or pretrained weights are present.
