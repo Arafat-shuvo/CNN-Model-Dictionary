@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from cnn_models import VGG11
 
 
-def build_model(num_classes=10, in_channels=1):
+def build_model(num_classes=1000, in_channels=3):
     return VGG11(in_channels=in_channels, num_classes=num_classes)
 
 
