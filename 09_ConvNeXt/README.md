@@ -1,61 +1,76 @@
 # ConvNeXt
 
-> **Model family:** 09 ConvNeXt
+> **Introduced:** 2022  
+> **Directory:** 09_ConvNeXt
 
-## 1. Overview and intuition
-Modern pure CNN block: 7×7 depthwise convolution → LayerNorm → 1×1 channel expansion → GELU → 1×1 projection → residual addition; may use layer-scale and stochastic depth.
+## 1. Motivation and core idea
+
+ConvNeXt modernizes a pure convolutional network using design choices inspired by contemporary vision architectures while retaining convolutional operations.
 
 ## 2. Architecture
-Modern pure CNN block: 7×7 depthwise convolution → LayerNorm → 1×1 channel expansion → GELU → 1×1 projection → residual addition; may use layer-scale and stochastic depth.
 
-A CNN input is usually a tensor X ∈ R^(N×C×H×W). Convolutions learn local filters, nonlinearities increase representational power, and downsampling changes spatial resolution. The final head depends on the task: global pooling plus a dense layer for classification, or per-pixel logits for segmentation.
+Four stages with patchifying stem/downsampling, depthwise 7×7 convolution, channel-last LayerNorm, pointwise expansion (typically 4×), GELU and projection; residual connection and stochastic depth.
+
+The input tensor is X∈R^(B×C×H×W). Convolutional stages learn local patterns; downsampling increases receptive field while reducing spatial resolution. For dense prediction, preserving high-resolution information is especially important.
 
 ## 3. Mathematical foundations
 
-### 2-D convolution
-~~~text
-Y[i,j,o] = b[o] + Σ_c Σ_u Σ_v K[u,v,c,o] X[iS+u−P,jS+v−P,c]
-H_out = floor((H+2P−K_h)/S)+1
-W_out = floor((W+2P−K_w)/S)+1
-~~~
-Here S is stride, P padding, K kernel size, c input channel and o output channel. Deep-learning libraries generally implement cross-correlation (the kernel is not flipped).
+### 3.1 Convolution operator
 
-### Architecture-specific equation
-~~~text
-x_out=x+γ·W2(GELU(W1(LN(DWConv7×7(x))))). LayerNorm normalizes channels; stochastic depth drops residual branches during training.
-~~~
+Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]. Output size: floor((N+2P−D(K−1)−1)/S+1).
 
-### Classification objective
-~~~text
-p_k = exp(z_k)/Σ_j exp(z_j)
-L_CE = −(1/N)Σ_nΣ_k y[n,k] log(p[n,k])
-~~~
-For segmentation, compute the objective over pixels. Dice, IoU, focal or class-weighted cross-entropy can help with imbalance; state the exact formula and reduction used.
+### 3.2 Model-specific mathematics
 
-## 4. Why the architecture works
-Large kernels and modern training recipes yield strong features; large models require substantial compute.
+A block computes y=x+W2·GELU(W1·LN(DWConv_7×7(x))). Depthwise convolution handles spatial mixing per channel; pointwise layers mix channels. LayerNorm normalizes feature dimensions.
 
-## 5. Strengths and limitations
-- **Strength:** established design principle and useful research baseline.
-- **Limitation:** accuracy depends on data quality, preprocessing, optimization, regularization and compute.
-- **Trade-offs:** compare parameter count, FLOPs, inference latency, peak memory and predictive quality.
+### 3.3 Feature aggregation and nonlinearities
 
-## 6. Implementation checklist
-1. Define input channels, spatial size and output classes.
-2. Verify every intermediate tensor shape with a dummy batch.
-3. Match normalization to pretrained weights when using transfer learning.
-4. Split data before augmentation; prevent patient/subject leakage.
-5. Save configuration, random seed, optimizer, scheduler and best validation checkpoint.
-6. Use nearest-neighbor interpolation for discrete segmentation masks.
+ReLU(x)=max(0,x); GELU(x)=xΦ(x). Concatenation joins channels and addition combines aligned tensors elementwise. Concatenation increases channel count, while addition requires compatible shapes.
 
-## 7. Evaluation protocol
-For classification report accuracy, balanced accuracy, macro-F1, AUROC and confusion matrix. For segmentation report Dice, IoU, sensitivity, specificity and per-class metrics. Use multiple seeds and report mean ± standard deviation; keep the test set untouched until final evaluation.
+## 4. Loss functions
 
-## 8. Reference
-Liu et al., A ConvNet for the 2020s, CVPR 2022.
+For classification use cross-entropy. For segmentation, Dice loss is L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε); cross-entropy or a weighted combination L=λL_CE+(1−λ)L_Dice is also common. Match the objective to the task.
 
-## 9. Further study
-Read the original paper and compare the canonical architecture with the implementation in this folder. Useful PyTorch modules include Conv2d, BatchNorm2d, LayerNorm, MaxPool2d, AdaptiveAvgPool2d and CrossEntropyLoss.
+## 5. Training recipe
 
----
-*This is a theory and mathematics guide. Check the accompanying source code for the exact implementation variant and configuration.*
+1. Verify labels, image-mask alignment and class mapping.
+2. Split by patient/site/source before creating slices or patches.
+3. Fit normalization on training data only; apply identical preprocessing at validation/test time.
+4. Record optimizer, LR schedule, batch size, epochs, augmentation and seed.
+5. Select checkpoints using validation metrics; never tune on the test set.
+6. Report multiple metrics and computational cost.
+
+## 6. Strengths and limitations
+
+Competitive modern CNN backbone with simple stages; large variants can be computationally heavy and may require careful channels-last implementation.
+
+## 7. Evaluation metrics
+
+For segmentation: Dice, IoU, sensitivity, specificity, precision, Hausdorff distance and per-class results. For classification: accuracy, macro-F1, ROC-AUC and calibration. State whether metrics are averaged per image, per patient or globally.
+
+## 8. PyTorch implementation checklist
+
+Use torch.nn modules for convolution, normalization, activation, pooling and upsampling. Check tensor dimensions at concatenation/addition points. Add a dummy forward pass, gradient test and deterministic evaluation test. Separate model, dataset, loss, training and evaluation code.
+
+## 9. Applications and model selection
+
+Choose the architecture based on spatial detail, target classes, data volume, annotation quality, GPU memory and inference constraints. Compare against a simple baseline and document preprocessing/postprocessing.
+
+## 10. Reproducibility and responsible use
+
+Avoid patient-level leakage, report external validation when available, inspect failure cases and assess domain shift. Medical segmentation outputs are not clinical diagnoses and require expert review and prospective validation.
+
+## 11. Primary reference
+
+Liu et al., A ConvNet for the 2020s (2022): https://arxiv.org/abs/2201.03545
+
+## 12. Suggested implementation files
+
+- model.py — network definition
+- train.py — training loop
+- losses.py — task-specific objectives
+- metrics.py — evaluation metrics
+- evaluate.py — validation/test inference
+- config.yaml — reproducible configuration
+
+> **Status:** This README provides theory and equations; it does not claim that implementation code or pretrained weights are present.
