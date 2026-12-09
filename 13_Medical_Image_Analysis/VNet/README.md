@@ -11,21 +11,21 @@ V-Net is a volumetric fully convolutional network for 3D medical image segmentat
 
 Encoder and decoder use 3D convolutions with residual-style blocks; downsampling/upsampling changes spatial resolution and skip connections transfer fine details. The original work used a Dice-based objective.
 
-Medical image inputs may be 2D images X∈R^(C×H×W) or 3D volumes X∈R^(C×D×H×W). C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution
 
-2D: Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]. 3D: Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]. Padding/stride determine output shape.
+2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
 
 ### 3.2 Model-specific mathematics
 
-For binary foreground, Dice coefficient D=2|P∩G|/(|P|+|G|). V-Net optimizes a differentiable Dice objective; one common form L_D=1−(2Σ_i p_i g_i+ε)/(Σ_i p_i²+Σ_i g_i²+ε). Residual block y=F(x)+x.
+For binary foreground, Dice coefficient $D=2|P∩G|/(|P|+|G|)$. V-Net optimizes a differentiable Dice objective; one common form $L_D=1−(2Σ_i p_i g_i+ε)/(Σ_i p_i²+Σ_i g_i²+ε)$. Residual block $y=F(x)+x.$
 
 ### 3.3 Segmentation objective
 
-Soft Dice loss: L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε). Cross-entropy: L_CE=−Σ_iΣ_c y_ic log(p_ic). A combined objective is L=λL_CE+(1−λ)L_Dice. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
 
 ## 4. Data preparation
 
