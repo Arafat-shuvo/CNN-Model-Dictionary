@@ -351,9 +351,9 @@ class UNetPlusPlus(UNet):
         self.x0_1=ConvBlock2D(c+c, c)
         self.x1_1=ConvBlock2D(c*2+c*2, c*2)
         self.x2_1=ConvBlock2D(c*4+c*4, c*4)
-        self.x0_2=ConvBlock2D(c*3+c*2, c)
+        self.x0_2=ConvBlock2D(c*4, c)
         self.x1_2=ConvBlock2D(c*4+c*4, c*2)
-        self.x0_3=ConvBlock2D(c*4+c*2, c)
+        self.x0_3=ConvBlock2D(c*5, c)
 
     def forward(self,x):
         x0_0=self.enc1(x); x1_0=self.enc2(self.pool(x0_0))
