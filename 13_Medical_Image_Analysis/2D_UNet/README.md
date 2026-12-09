@@ -11,21 +11,21 @@
 
 A 2D encoder downsamples in-plane dimensions; decoder upsamples and concatenates same-resolution encoder features. Input channels may represent modalities (e.g., MRI sequences) or adjacent slices; output channels represent tissue/tumor classes.
 
-Medical image inputs may be 2D images X∈R^(C×H×W) or 3D volumes X∈R^(C×D×H×W). C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
+Medical image inputs may be 2D images $X∈R^(C×H×W)$ or 3D volumes $X∈R^(C×D×H×W)$. C can encode modalities; spatial axes represent physical dimensions. Always record voxel spacing, orientation, modality order and preprocessing.
 
 ## 3. Mathematical foundations
 
 ### 3.1 Convolution
 
-2D: Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]. 3D: Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]. Padding/stride determine output shape.
+2D: $Y[k,i,j]=Σ_(c,u,v)W[k,c,u,v]X[c,i+u,j+v]$. 3D: $Y[k,d,h,w]=Σ_(c,t,u,v)W[k,c,t,u,v]X[c,d+t,h+u,w+v]$. Padding/stride determine output shape.
 
 ### 3.2 Model-specific mathematics
 
-For pixel i, Dice=2Σ_i p_i y_i/(Σ_i p_i+Σ_i y_i+ε). For multi-class soft Dice, compute per class and average. A 2D convolution has kernel K×K over channels and does not directly aggregate through-plane context unless neighboring slices are stacked as channels.
+For pixel i, $Dice=2Σ_i p_i y_i/(Σ_i p_i+Σ_i y_i+ε)$. For multi-class soft Dice, compute per class and average. A 2D convolution has kernel K×K over channels and does not directly aggregate through-plane context unless neighboring slices are stacked as channels.
 
 ### 3.3 Segmentation objective
 
-Soft Dice loss: L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε). Cross-entropy: L_CE=−Σ_iΣ_c y_ic log(p_ic). A combined objective is L=λL_CE+(1−λ)L_Dice. State whether Dice is computed per class, per sample or globally; these choices produce different results.
+Soft Dice loss: $L_Dice=1−(2Σ_i p_i y_i+ε)/(Σ_i p_i+Σ_i y_i+ε)$. Cross-entropy: $L_CE=−Σ_iΣ_c y_ic log(p_ic)$. A combined objective is $L=λL_CE+(1−λ)L_Dice$. State whether Dice is computed per class, per sample or globally; these choices produce different results.
 
 ## 4. Data preparation
 
