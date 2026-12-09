@@ -5,7 +5,13 @@
 
 ## 1. Motivation and core idea
 
-U-Net++ redesigns skip pathways as nested dense convolutional blocks to reduce the semantic gap between encoder and decoder features.
+U-Net++ (Nested U-Net) is an extension of U-Net that redesigns the skip pathways between encoder and decoder. In standard U-Net, encoder features are passed directly to decoder stages, even though the two feature sets may have different semantic levels. U-Net++ inserts nested convolutional nodes along these pathways, creating a series of intermediate representations that progressively transform encoder features before they are fused with decoder features. Some implementations also use deep supervision, attaching prediction heads at multiple decoder depths.
+
+The motivation is to reduce the semantic gap between low-level encoder features and high-level decoder features. Directly concatenating features with very different semantic content can make fusion difficult. The nested pathways allow intermediate convolutional processing to refine encoder information and align it more closely with decoder representations. Deep supervision can encourage useful predictions at several scales and may support flexible inference configurations.
+
+**Comparison with related models.** Compared with vanilla U-Net, U-Net++ has more elaborate, nested skip pathways and typically more convolutional nodes, increasing architectural complexity and computation. Compared with Attention U-Net, U-Net++ improves skip fusion through intermediate transformations, whereas Attention U-Net uses gates to weight encoder features spatially. Compared with ResUNet, U-Net++ focuses on dense skip-path design rather than residual learning as its primary extension. Compared with FCN, U-Net++ preserves a U-shaped multi-scale decoder and adds additional feature-fusion stages.
+
+U-Net++ is useful when direct skip fusion is a limitation and sufficient compute is available. Its extra pathways do not guarantee a gain on every dataset, especially when training data are small. Clearly state whether deep supervision is enabled, which output head is evaluated, and whether inference uses one or multiple decoder outputs. Compare it with a well-tuned U-Net using the same split and training budget.
 
 ## 2. Architecture
 
