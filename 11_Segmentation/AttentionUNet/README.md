@@ -21,11 +21,11 @@ $Y[k,i,j]=b[k]+Σ_(c,u,v)W[k,c,u,v]X[c,iS+uD−P,jS+vD−P]$. Output $size=floor
 
 ### 3.2 Model-specific mathematics
 
-Given skip feature x_l and gating signal g, $q=ψᵀ(ReLU(W_x x_l+W_g g+b_g))+b_ψ$; attention coefficient α=σ(q); gated feature x̂_$l=α⊙x_l$. W_x and W_g align channel dimensions; σ maps coefficients to [0,1].
+Given skip feature x_l and gating signal g, $q=ψᵀ(ReLU(W_x x_l+W_g g+b_g))+b_ψ$; attention coefficient $α=σ(q)$; gated feature $x̂_l=α⊙x_l$. W_x and W_g align channel dimensions; σ maps coefficients to [0,1].
 
 ### 3.3 Output probabilities and objective
 
-For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid σ(z)=1/(1+e^(−z)). Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
+For pixel/class probabilities, softmax $p_c=e^(z_c)/Σ_k e^(z_k)$. Binary probability uses sigmoid $σ(z)=1/(1+e^(−z))$. Cross-entropy penalizes incorrect confidence; overlap losses such as Dice can be useful for imbalanced segmentation. For object detection, localization and classification objectives are optimized jointly.
 
 ## 4. Training workflow
 
