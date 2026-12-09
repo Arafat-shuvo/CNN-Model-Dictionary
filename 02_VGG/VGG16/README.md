@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-A 16-weight-layer VGG network built from stacks of 3×3 convolutions, known for a simple and uniform architecture.
+VGG16 is a deep convolutional neural network from the VGG family, designed to study the effect of increasing depth using a simple and repeatable architecture. It contains 13 convolutional layers and three fully connected layers in the standard configuration. Most convolutional operations use 3×3 kernels, with max-pooling between stages to reduce spatial dimensions. The architecture's regular structure makes it relatively straightforward to implement, inspect and use as a pretrained feature extractor.
+
+The key motivation is that multiple small convolutions can provide a large effective receptive field while inserting nonlinear transformations between operations. Two consecutive 3×3 convolutions cover a wider neighborhood than one 3×3 layer, and three such layers expand it further. This design can represent complex patterns without relying on large kernels at every stage. As feature maps become deeper and spatially smaller, the network gradually shifts from local visual cues to semantic representations.
+
+**Comparison with related models.** Compared with VGG11, VGG16 adds convolutional depth and generally provides greater feature capacity, at the cost of more computation and memory. Compared with VGG19, VGG16 is slightly shallower and often offers a practical balance between capacity and cost. Compared with AlexNet, VGG16 uses a much more uniform small-kernel architecture and is substantially deeper. Compared with ResNet50, VGG16 has no residual shortcuts; ResNet50 uses bottleneck residual blocks to train a deeper network more effectively and often with fewer parameters than a similarly deep plain design.
+
+VGG16 remains a strong educational reference and a useful pretrained baseline, especially when feature extraction and architectural simplicity matter. Its large fully connected classifier and high activation memory can make training and deployment expensive. For constrained devices, compare it with MobileNet or EfficientNet; for deeper feature learning, compare it with ResNet or ConvNeXt under the same data split and evaluation protocol.
 
 ## 2. Architecture and data flow
 
