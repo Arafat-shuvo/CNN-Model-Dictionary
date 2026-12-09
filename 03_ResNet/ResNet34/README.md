@@ -5,7 +5,13 @@
 
 ## 1. Overview and motivation
 
-A 34-layer residual CNN that deepens ResNet-18 while retaining two-convolution basic residual blocks.
+ResNet34 is a 34-layer convolutional network built from the same residual-learning principle as ResNet18, but with more basic residual blocks distributed across its stages. Each basic block typically contains two 3×3 convolutions and an identity shortcut. If the input and output shapes differ, a projection shortcut can align the dimensions before addition.
+
+The model was designed to increase feature-extraction depth while retaining the training advantages of residual connections. The shortcut allows a block to preserve the incoming representation and learn a residual update, which can improve gradient flow and make deeper models easier to optimize than comparable plain CNNs. ResNet34 is therefore a useful middle ground between a compact residual backbone and much deeper bottleneck-based networks.
+
+**Comparison with related models.** Compared with ResNet18, ResNet34 contains more basic blocks and can learn more complex representations, but consumes more compute and memory. Compared with ResNet50, it uses basic two-convolution blocks rather than bottleneck blocks; ResNet50 is deeper and often more parameter-efficient per layer through channel reduction and expansion. Compared with VGG19, ResNet34 adds identity shortcuts, which directly address optimization challenges in deeper networks. Compared with DenseNet, ResNet adds features by element-wise addition, whereas DenseNet concatenates earlier feature maps and preserves them explicitly.
+
+ResNet34 is suitable for transfer learning and as an encoder in segmentation pipelines when more capacity than ResNet18 is needed. It is not automatically superior: dataset size, overfitting risk, input resolution and hardware should determine the choice. Report the exact pretrained checkpoint and whether the backbone was frozen or fine-tuned.
 
 ## 2. Architecture and data flow
 
