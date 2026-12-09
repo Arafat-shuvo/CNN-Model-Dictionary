@@ -23,15 +23,15 @@ Here W is a learnable kernel, b is bias, S stride, D dilation and P padding. Out
 
 ### 3.2 Model-specific principle
 
-ReLU: f(x)=max(0,x). Cross-entropy: $L=−Σ_c y_c log $softmax(z)$_c$. Dropout: h̃=m⊙h/(1−p), m_i~Bernoulli(1−p). Convolution shares kernels across spatial positions.
+ReLU: $f(x)=max(0,x)$. Cross-entropy: $L=−Σ_c y_c log softmax(z)_c$. Dropout: h̃=m⊙h/(1−p), m_i~Bernoulli(1−p). Convolution shares kernels across spatial positions.
 
 ### 3.3 Activation and normalization
 
-ReLU(x)=max(0,x). Batch normalization: x̂=(x−μ_B)/$sqrt(σ²_B+ε)$, then $y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
+$ReLU(x)=max(0,x)$. Batch normalization: x̂=(x−μ_B)/sqrt(σ²_B+ε), then $y=γx̂+β$. These operations introduce non-linearity and can stabilize optimization.
 
 ## 4. Training objective
 
-For single-label classification, cross-entropy is $L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c]$, where $p=$softmax(z)$$. For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
+For single-label classification, cross-entropy is $L=−(1/N)Σ_nΣ_c y[n,c]log p[n,c]$, where $p=softmax(z)$. For multi-label tasks use an appropriate binary cross-entropy objective. Match the loss to the task and label encoding.
 
 ## 5. Training workflow
 
